@@ -65,6 +65,28 @@ Chi tiết trong [STRUCTURE.md](STRUCTURE.md).
 .venv/bin/python tools/plot_selfheat.py ...             # biểu đồ thí nghiệm tự sinh nhiệt A1
 ```
 
+### Trên Windows
+
+- **Test native cần g++:** cài MSYS2, rồi trong terminal "MSYS2 UCRT64" chạy `pacman -S --needed mingw-w64-ucrt-x86_64-gcc`. Thêm `C:\msys64\ucrt64\bin` vào PATH và khởi động lại VS Code. Không có g++ thì `pio test -e native` báo `'g++' is not recognized`.
+- **Test không được dùng hàm chỉ có trên POSIX** (`gmtime_r`, `localtime_r`, `timegm`...). Cần thì bọc `#ifdef _WIN32`, xem [test/test_time_epoch/test_main.cpp](test/test_time_epoch/test_main.cpp).
+- Python `py` 3.12 bản python.org đã có sẵn Tkinter.
+
+```powershell
+~\.platformio\penv\Scripts\pio.exe run                  # build firmware
+~\.platformio\penv\Scripts\pio.exe run -t upload        # nạp
+~\.platformio\penv\Scripts\pio.exe test -e native       # test app_core (cần g++ của MSYS2)
+
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -r tools\requirements.txt
+
+.venv\Scripts\python tools\vc_simulator.py
+.venv\Scripts\python tools\canvas_capture.py
+.venv\Scripts\python tools\ble_client.py scan|status|live|settime|sync|calibrate|setoffset|resetoffset|selftest
+.venv\Scripts\python tools\ble_client.py live --csv <file>
+.venv\Scripts\python tools\plot_temperature.py ...
+.venv\Scripts\python tools\plot_selfheat.py ...
+```
+
 ## Tài liệu
 
 | File | Nội dung |
