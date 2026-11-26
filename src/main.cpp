@@ -7,12 +7,14 @@
 #include "BuildConfig.h"
 
 #include "app/App.h"
+#include "services/AlertService.h"
 #include "services/BodyTemperatureEstimator.h"
 #include "services/LogService.h"
 #include "services/MeasurementService.h"
 #include "services/SyncService.h"
 #include "services/TimeService.h"
 
+#include "alert/StickS3Alarm.h"
 #include "board/I2cBusManager.h"
 #include "board/StickS3Board.h"
 #include "connectivity/BleManager.h"
@@ -28,6 +30,7 @@
 #include "SerialMirror.h"
 #include "SerialRemote.h"
 #include "TelemetryPrinter.h"
+#include "VitalsPresets.h"
 #endif
 
 // ======================================================
@@ -83,6 +86,11 @@ BleManager ble(
     BleConfig::PREFERRED_MTU
 );
 
+StickS3Alarm alarmOutput(
+    AppConfig::ALARM_VOLUME_BATTERY,
+    AppConfig::ALARM_VOLUME_USB
+);
+
 // ======================================================
 // Ứng dụng
 // ======================================================
@@ -113,6 +121,9 @@ SyncService syncService(
     AppConfig::BLE_STATUS_INTERVAL,
     AppConfig::BLE_SYNC_ACK_TIMEOUT
 );
+
+// Cảnh báo tại chỗ theo ngưỡng NEWS2 (docs/PLAN_POWER_AND_MODES.md, mục 7)
+AlertService alertService;
 
 App app(
     &timeService,
@@ -160,6 +171,21 @@ void setup() {
 #if VC_ENABLE_DEVTOOLS
     ui.setFrameListener(&mirror);
     remote.setTestPatternHandler([]() { ui.showTestPattern(); });
+
+    // Phím '0': tắt giả lập; '1'..'8': tình huống trong VitalsPresets.h
+    remote.setSimulationHandler([](char key) {
+        if (key == '0') {
+            app.stopVitalsSimulation();
+            return;
+        }
+
+        VitalSigns vitals;
+        const char* name = nullptr;
+
+        if (findVitalsPreset(key, vitals, name)) {
+            app.simulateVitals(vitals, name);
+        }
+    });
 #endif
 
     ui.showBoot();
@@ -167,6 +193,8 @@ void setup() {
     Serial.printf("Boot: reset reason = %s\n", StickS3Board::resetReason());
 
     app.setLogger(logLine);
+    app.setAlerts(&alertService, &alarmOutput);
+    alertService.setLogger(logLine);
     syncService.setLogger(logLine);
     syncService.setTemperatureEstimator(&bodyTemperature);
 
@@ -175,6 +203,7 @@ void setup() {
     syncService.begin();
 
     app.setBattery(board.batteryLevel(), board.isCharging());
+    alarmOutput.setOnUsbPower(board.isCharging());
 
     // Khởi tạo SEN-15219 trước, rồi MAX30205
     measurementService.addSource(senSensor, AppConfig::BIO_INTERVAL);
@@ -201,6 +230,7 @@ void setup() {
 
 #if VC_ENABLE_DEVTOOLS
     Serial.println("Commands: n/c=click A/B, N/C=hold A/B, M/m=mirror on/off, s=capture, a=auto capture, t=test pattern");
+    Serial.println("Alert sim: 0=off, 1=normal, 2=warning, 3=SpO2 90, 4=SpO2 84, 5=EWS 5, 6=T34.8 uncal, 7=worse, 8=no signal");
     telemetry.begin(millis());
 #endif
 
@@ -231,7 +261,10 @@ void loop() {
 
     if (now - lastBatteryRead >= AppConfig::BATTERY_INTERVAL) {
         lastBatteryRead = now;
-        app.setBattery(board.batteryLevel(), board.isCharging());
+
+        bool charging = board.isCharging();
+        app.setBattery(board.batteryLevel(), charging);
+        alarmOutput.setOnUsbPower(charging);
     }
 
     app.update(now);

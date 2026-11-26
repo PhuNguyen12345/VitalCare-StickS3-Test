@@ -122,6 +122,14 @@ void TelemetryPrinter::printData(const AppViewModel& model, bool mirrorEnabled) 
     }
 
     out_.printf(
+        " alert=%s ews=%u sound=%d sim=%d",
+        alertLevelName(model.alert.level),
+        model.alert.score.total,
+        model.alert.soundOn ? 1 : 0,
+        model.vitalsSimulated ? 1 : 0
+    );
+
+    out_.printf(
         " chg=%d sen=%d ble=%d sync=%d logseg=%u page=%s mirror=%d\n",
         model.status.charging ? 1 : 0,
         model.status.senInitialized ? 1 : 0,

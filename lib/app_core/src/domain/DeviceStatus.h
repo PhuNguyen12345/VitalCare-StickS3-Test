@@ -17,4 +17,7 @@ struct DeviceStatus {
     bool bleConnected = false;
     bool syncing = false;
     uint16_t pendingSegments = 0;
+
+    // Đang báo động mức CRITICAL: bật cờ ALERT trong gói live
+    bool alertActive = false;
 };

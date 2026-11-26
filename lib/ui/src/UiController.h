@@ -3,6 +3,7 @@
 #include <M5GFX.h>
 
 #include "ports/IDisplay.h"
+#include "screens/AlertScreen.h"
 #include "screens/BootScreen.h"
 #include "screens/HomeScreen.h"
 #include "screens/MeasuringScreen.h"
@@ -32,11 +33,13 @@ public:
 
 private:
     Screen& screenFor(ScreenPage page);
+    void drawWarningOverlay(const AlertStatus& alert, bool simulated);
     void present(const char* name);
 
     M5Canvas canvas_;
     FrameListener* frameListener_ = nullptr;
 
+    AlertScreen alertScreen_;
     BootScreen bootScreen_;
     HomeScreen homeScreen_;
     MeasuringScreen temperatureScreen_{MeasuringScreen::Metric::Temperature};

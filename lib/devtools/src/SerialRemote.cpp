@@ -61,6 +61,10 @@ bool SerialRemote::poll(AppEvent& out) {
                 break;
 
             default:
+                // Giả lập chỉ số cho bộ cảnh báo
+                if (command >= '0' && command <= '9' && simulationHandler_ != nullptr) {
+                    simulationHandler_(command);
+                }
                 break;
         }
     }

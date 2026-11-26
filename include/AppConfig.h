@@ -38,8 +38,13 @@ constexpr uint32_t BATTERY_INTERVAL = 5000;
 // Múi giờ mặc định (phút so với UTC): Việt Nam UTC+7
 constexpr int16_t DEFAULT_TZ_MINUTES = 420;
 
-// Nút bấm
-constexpr uint32_t BUTTON_HOLD_MS = 800;
+// Nút bấm. Giữ nút A để tạm dừng còi báo động: đủ lâu để không tắt nhầm
+constexpr uint32_t BUTTON_HOLD_MS = 1500;
+
+// Âm lượng còi báo động (0..255). M5Stack khuyến cáo dưới 75% khi chạy pin:
+// quá mức có thể làm thiết bị tự khởi động lại giữa lúc báo động
+constexpr uint8_t ALARM_VOLUME_BATTERY = 180;  // ~70 %
+constexpr uint8_t ALARM_VOLUME_USB = 230;      // ~90 %
 
 // Màn hình 240 x 135 (rotation 1)
 constexpr int16_t CANVAS_WIDTH = 240;

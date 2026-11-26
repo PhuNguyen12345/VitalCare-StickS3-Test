@@ -84,8 +84,74 @@ void test_battery_reading_reaches_view_model() {
     TEST_ASSERT_FALSE(app.viewModel().status.charging);
 }
 
+// ======================================================
+// Cảnh báo: App nối AlertService với còi và nút giữ A
+// ======================================================
+
+class FakeAlarm : public IAlarmOutput {
+public:
+    AlarmPattern pattern = AlarmPattern::None;
+
+    void setPattern(AlarmPattern value) override { pattern = value; }
+    void update(uint32_t) override {}
+};
+
+static VitalSigns lowSpo2(uint8_t spo2) {
+    VitalSigns vitals;
+    vitals.heartRateValid = true;
+    vitals.heartRate = 72;
+    vitals.spo2Valid = true;
+    vitals.spo2 = spo2;
+    return vitals;
+}
+
+void test_simulated_critical_sounds_and_hold_a_silences() {
+    App app;
+    AlertService alerts;
+    FakeAlarm alarm;
+    app.setAlerts(&alerts, &alarm);
+    app.begin(0);
+
+    app.simulateVitals(lowSpo2(84), "extreme");
+    app.update(100);
+
+    TEST_ASSERT_TRUE(app.viewModel().alert.critical());
+    TEST_ASSERT_TRUE(app.viewModel().vitalsSimulated);
+    TEST_ASSERT_TRUE(app.viewModel().status.alertActive);
+    TEST_ASSERT_EQUAL(AlarmPattern::HighPriority, alarm.pattern);
+
+    app.handleEvent(AppEvent::BtnAHold);
+    app.update(200);
+
+    TEST_ASSERT_TRUE(app.viewModel().alert.critical());
+    TEST_ASSERT_TRUE(app.viewModel().alert.silenced);
+    TEST_ASSERT_EQUAL(AlarmPattern::None, alarm.pattern);
+
+    // Giữ nút A khi đang báo động không đổi trang
+    TEST_ASSERT_EQUAL(ScreenPage::Clock, app.page());
+}
+
+void test_stop_simulation_uses_real_readings() {
+    App app;
+    AlertService alerts;
+    app.setAlerts(&alerts, nullptr);
+    app.begin(0);
+
+    app.simulateVitals(lowSpo2(98), "normal");
+    app.update(100);
+    TEST_ASSERT_EQUAL(AlertLevel::Normal, app.viewModel().alert.level);
+
+    // Không có cảm biến trong test: số thật là "không có chỉ số"
+    app.stopVitalsSimulation();
+    app.update(200);
+    TEST_ASSERT_FALSE(app.viewModel().vitalsSimulated);
+    TEST_ASSERT_EQUAL(AlertLevel::None, app.viewModel().alert.level);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_simulated_critical_sounds_and_hold_a_silences);
+    RUN_TEST(test_stop_simulation_uses_real_readings);
     RUN_TEST(test_starts_on_clock_and_requests_redraw);
     RUN_TEST(test_a_click_cycles_measurement_pages);
     RUN_TEST(test_b_click_returns_to_clock);

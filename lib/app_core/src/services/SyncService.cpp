@@ -329,6 +329,10 @@ void SyncService::publishLive(uint32_t nowMs, const HealthReading& reading, cons
         sample.flags |= LogFlags::SPO2_INVALID;
     }
 
+    if (status.alertActive) {
+        sample.flags |= LogFlags::ALERT;
+    }
+
     uint8_t data[LIVE_SIZE];
     encodeLive(sample, data);
     link_.publishLive(data, sizeof(data));

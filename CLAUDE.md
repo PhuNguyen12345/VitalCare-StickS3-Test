@@ -84,6 +84,12 @@ Chi tiết trong [STRUCTURE.md](STRUCTURE.md).
   - Cơ thể = nhiệt độ da + độ lệch (mặc định 2,2 °C). **Có số sau 1 phút đeo** (yêu cầu của giáo viên: lên số nhanh như đồng hồ thông minh): khi chưa cân bằng, nhiệt độ da được dự đoán = trung bình 1 phút + 6 phút × độ dốc (bù 0–2,5 °C), cờ `TEMP_UNSTABLE`. **Đã cân bằng** (độ dốc 3 phút ≤ 0,05 °C/phút) thì dùng trung bình 1 phút; chỉ lúc này mới cho hiệu chuẩn. Da < 30 °C thì coi là không đeo.
   - Cờ: `LOOSE` (8, không đeo), `TEMP_UNSTABLE` (64), `TEMP_UNCALIBRATED` (128).
   - Hiệu chuẩn bằng lệnh BLE `CALIBRATE_TEMP` (nhiệt độ miệng tham chiếu) hoặc `SET_TEMP_OFFSET`; độ lệch lưu NVS. Công cụ: `ble_client.py calibrate --ref 36.4`.
+- **Cảnh báo tại chỗ** (giai đoạn 1, mục 7 của PLAN): `EarlyWarning.h` + `AlertService`, ngưỡng **NEWS2** cho 3 chỉ số (mạch, SpO2 Scale 1, nhiệt độ đã cân bằng).
+  - WARNING: viền và dòng chữ màu hổ phách, **không kêu**.
+  - CRITICAL: có một chỉ số 3 điểm hoặc tổng ≥ 5, kéo dài 8 giây (giá trị cực đoan thì báo ngay; chỉ do nhiệt độ chưa hiệu chuẩn thì chờ 5 phút). Hiện `AlertScreen` và kêu còi qua `StickS3Alarm` (M5.Speaker, âm lượng ≤ 70% khi chạy pin). **Còi chốt sóng vuông 2,7 kHz** (26/11, đã thử khi chạy pin, không tự khởi động lại); 880 Hz sóng sin nghe quá nhỏ trên loa StickS3.
+  - **Giữ nút A 1,5 giây** để tạm dừng còi 120 giây; kêu lại nếu tổng điểm tăng.
+  - Cờ `ALERT` (0x10) trong `live`/CSV nghĩa là đang CRITICAL. Giao thức vẫn v2.
+  - **Giả lập để test/demo** (chỉ bản build devtools): gửi phím `1`–`8` qua Serial, hoặc dùng khung "Giả lập cảnh báo" trên simulator; `0` để tắt. Chỉ đổi đầu vào của `AlertService`; màn hình đo, gói `live` và CSV vẫn dùng số thật, nhưng bản ghi CSV lúc đó vẫn có thể mang cờ `ALERT`. Màn hình ghi "SIM".
 - **Nghiệp vụ:**
   - **Đo định kỳ**, không cần đo liên tục.
   - **Pin mục tiêu 3–4 ngày.**
@@ -120,6 +126,7 @@ Plan chi tiết và câu hỏi còn mở: [docs/PLAN_POWER_AND_MODES.md](docs/PL
     - Làm mượt số tạm thời (dao động khoảng ±0,4 °C).
     - Đo đường cong A2 từ lúc thiết bị nguội, không bật live.
   - Đã có nhiệt kế điện tử đo miệng. Mốc tham chiếu: **nhiệt độ miệng, trung bình 36,57 °C** (Geneva 2019). Số đo hiệu chuẩn ghi trong [docs/temperature_calibration.csv](docs/temperature_calibration.csv); độ lệch tạm thời (miệng − cổ tay) khoảng **2,2 °C**, từ 2 lần đo khi cảm biến **đã cân bằng nhiệt**. Chỉ dùng các dòng ghi chú `da can bang`.
+- **Cảnh báo giai đoạn 1 (26/11):** code xong, test native pass. Đã chạy thử còi trên thiết bị; các bước còn lại của kịch bản test (tạm tắt, kêu lại, thoát, mất tín hiệu, `live` vẫn đều khi còi kêu) chưa ghi nhận kết quả. Giai đoạn 2 (giao thức v3: characteristic `alert`, `ACK_ALERT`, CSV `#v4`) và giai đoạn D "nền cá nhân" cho nhiệt độ: xem PLAN.
 - **Sau đó:** đo dòng tiêu thụ, rồi ngủ sâu + đo định kỳ + cửa sổ BLE; phiên live bằng nút bấm; cảnh báo; định danh thiết bị.
 - **Đang chờ nhóm quyết định:** chu kỳ đo, nút SOS, chu kỳ đo thích ứng, phát hiện té ngã bằng IMU.
 

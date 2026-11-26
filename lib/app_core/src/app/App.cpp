@@ -38,6 +38,8 @@ void App::begin(uint32_t nowMs) {
 }
 
 void App::update(uint32_t nowMs) {
+    lastUpdateMs_ = nowMs;
+
     if (timeService_ != nullptr) {
         timeService_->update(nowMs);
     }
@@ -56,13 +58,16 @@ void App::update(uint32_t nowMs) {
         temperatureEstimator_->update(nowMs, reading);
     }
 
+    updateAlerts(nowMs, reading);
+
     if (logService_ != nullptr && timeService_ != nullptr) {
         logService_->update(
             nowMs,
             reading,
             bodyTemperature(),
             timeService_->epochUtc(),
-            timeService_->time().reliable
+            timeService_->time().reliable,
+            alertStatus().critical()
         );
     }
 
@@ -87,8 +92,18 @@ void App::handleEvent(AppEvent event) {
             goToClockPage();
             break;
 
-        // Giữ nút: dành cho chức năng sau (vd: đồng bộ BLE)
+        // Giữ nút A: tạm dừng còi khi đang báo động (xác nhận có chủ đích, không bấm nhầm)
         case AppEvent::BtnAHold:
+            if (alerts_ != nullptr && alerts_->acknowledge(lastUpdateMs_)) {
+                if (alarm_ != nullptr) {
+                    alarm_->setPattern(AlarmPattern::None);
+                }
+
+                state_.redrawRequested = true;
+            }
+            break;
+
+        // Giữ nút B: dành cho chức năng sau
         case AppEvent::BtnBHold:
             break;
     }
@@ -114,6 +129,8 @@ AppViewModel App::viewModel() const {
 
     model.status = deviceStatus();
     model.bodyTemperature = bodyTemperature();
+    model.alert = alertStatus();
+    model.vitalsSimulated = simulating_;
 
     return model;
 }
@@ -131,6 +148,7 @@ DeviceStatus App::deviceStatus() const {
 
     status.batteryLevel = batteryLevel_;
     status.charging = charging_;
+    status.alertActive = alertStatus().critical();
 
     if (syncService_ != nullptr) {
         status.bleConnected = syncService_->connected();
@@ -176,4 +194,53 @@ void App::log(const char* message) const {
 
 BodyTemperature App::bodyTemperature() const {
     return temperatureEstimator_ != nullptr ? temperatureEstimator_->current() : BodyTemperature();
+}
+
+AlertStatus App::alertStatus() const {
+    return alerts_ != nullptr ? alerts_->status() : AlertStatus();
+}
+
+// ======================================================
+// Cảnh báo tại chỗ
+// ======================================================
+
+void App::simulateVitals(const VitalSigns& vitals, const char* name) {
+    simulating_ = true;
+    simulatedVitals_ = vitals;
+    state_.redrawRequested = true;
+
+    char message[64];
+    snprintf(message, sizeof(message), "Sim: alert vitals = %s", name);
+    log(message);
+}
+
+void App::stopVitalsSimulation() {
+    simulating_ = false;
+    state_.redrawRequested = true;
+    log("Sim: off, using real readings");
+}
+
+void App::updateAlerts(uint32_t nowMs, const HealthReading& reading) {
+    if (alerts_ == nullptr) {
+        return;
+    }
+
+    const AlertStatus before = alerts_->status();
+
+    alerts_->update(
+        nowMs,
+        simulating_ ? simulatedVitals_ : vitalSignsFrom(reading, bodyTemperature())
+    );
+
+    const AlertStatus& after = alerts_->status();
+
+    // Vẽ lại ngay khi đổi mức hoặc còi bật/tắt, không chờ chu kỳ vẽ
+    if (before.level != after.level || before.soundOn != after.soundOn) {
+        state_.redrawRequested = true;
+    }
+
+    if (alarm_ != nullptr) {
+        alarm_->setPattern(after.soundOn ? AlarmPattern::HighPriority : AlarmPattern::None);
+        alarm_->update(nowMs);
+    }
 }

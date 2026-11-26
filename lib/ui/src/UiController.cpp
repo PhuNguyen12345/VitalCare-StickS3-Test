@@ -23,10 +23,45 @@ void UiController::showBoot() {
 }
 
 void UiController::render(const AppViewModel& model) {
-    Screen& screen = screenFor(model.page);
+    // Báo động CRITICAL thay cho trang hiện tại
+    if (model.alert.critical()) {
+        alertScreen_.draw(canvas_, model);
+        present(alertScreen_.name());
+        return;
+    }
 
+    Screen& screen = screenFor(model.page);
     screen.draw(canvas_, model);
+
+    // WARNING: chỉ báo trên màn hình, không kêu
+    if (model.alert.level == AlertLevel::Warning) {
+        drawWarningOverlay(model.alert, model.vitalsSimulated);
+    }
+
     present(screen.name());
+}
+
+// Viền màu hổ phách và dòng nhắc thay cho footer của trang
+void UiController::drawWarningOverlay(const AlertStatus& alert, bool simulated) {
+    constexpr int32_t FOOTER_HEIGHT = 18;
+    constexpr int32_t BORDER = 2;
+
+    const int32_t width = canvas_.width();
+    const int32_t height = canvas_.height();
+
+    canvas_.fillRect(0, height - FOOTER_HEIGHT, width, FOOTER_HEIGHT, Theme::BACKGROUND);
+
+    for (int32_t i = 0; i < BORDER; i++) {
+        canvas_.drawRect(i, i, width - 2 * i, height - 2 * i, Theme::ALERT_WARNING);
+    }
+
+    char text[24];
+    snprintf(text, sizeof(text), simulated ? "SIM  EWS %u" : "CHECK VITALS  EWS %u", alert.score.total);
+
+    canvas_.setTextDatum(bottom_center);
+    canvas_.setTextSize(Theme::FONT_SMALL);
+    canvas_.setTextColor(Theme::ALERT_WARNING, Theme::BACKGROUND);
+    canvas_.drawString(text, width / 2, height - 4);
 }
 
 void UiController::showTestPattern() {

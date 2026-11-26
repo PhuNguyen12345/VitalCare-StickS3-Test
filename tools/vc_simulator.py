@@ -166,10 +166,27 @@ class SimulatorApp:
         ("sen", "SEN"),
         ("bat", "Pin (%)"),
         ("chg", "Đang sạc"),
+        ("alert", "Mức cảnh báo"),
+        ("ews", "Điểm cảnh báo (EWS)"),
+        ("sound", "Còi"),
+        ("sim", "Đang giả lập"),
         ("ble", "BLE"),
         ("sync", "Đang đồng bộ"),
         ("logseg", "Segment chờ đồng bộ"),
         ("mirror", "Mirror"),
+    ]
+
+    # Phím gửi qua Serial và tên nút, khớp với VitalsPresets.h
+    ALERT_PRESETS = [
+        ("0", "Tắt giả lập"),
+        ("1", "Bình thường"),
+        ("2", "Warning EWS 3"),
+        ("3", "SpO2 90 (8 s)"),
+        ("4", "SpO2 84 (ngay)"),
+        ("5", "Tổng EWS 5"),
+        ("6", "T 34.8 chưa HC (5 phút)"),
+        ("7", "Xấu đi EWS 6"),
+        ("8", "Mất tín hiệu"),
     ]
 
     def __init__(self, root, args):
@@ -351,6 +368,21 @@ class SimulatorApp:
         tools.pack(fill="x", pady=(10, 0))
         ttk.Button(tools, text="Capture PNG", command=self.capture_png).pack(side="left")
         ttk.Button(tools, text="Test pattern", command=lambda: self.send_command("t")).pack(side="left", padx=6)
+
+        # Giả lập chỉ số cho bộ cảnh báo (lib/devtools/src/VitalsPresets.h).
+        # Chỉ ảnh hưởng cảnh báo; màn hình đo, gói live và CSV vẫn dùng số thật
+        alert_sim = ttk.LabelFrame(side, text="Giả lập cảnh báo")
+        alert_sim.pack(fill="x", pady=(10, 0))
+
+        for index, (key, title) in enumerate(self.ALERT_PRESETS):
+            ttk.Button(
+                alert_sim,
+                text=f"{key}: {title}",
+                command=lambda key=key: self.send_command(key),
+            ).grid(row=index // 3, column=index % 3, sticky="ew", padx=2, pady=2)
+
+        for column in range(3):
+            alert_sim.columnconfigure(column, weight=1)
 
         # Log
         log_frame = ttk.LabelFrame(side, text="Log Serial")

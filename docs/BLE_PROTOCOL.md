@@ -124,7 +124,7 @@ Mỗi gói gồm header 5 byte và payload:
 | `0x02` | `TEMP_INVALID` | Không có nhiệt độ hợp lệ |
 | `0x04` | `BIO_INVALID` | Nhịp tim không hợp lệ: không có ngón tay hoặc độ tin cậy thấp |
 | `0x08` | `LOOSE` | Không đeo hoặc đeo lỏng: nhiệt độ da dưới 30 °C |
-| `0x10` | `ALERT` | Dự phòng: cảnh báo vượt ngưỡng |
+| `0x10` | `ALERT` | Thiết bị đang **báo động mức CRITICAL** (điểm cảnh báo sớm dựa trên NEWS2, đã qua bộ lọc thời gian; xem mục 7 của [PLAN_POWER_AND_MODES.md](PLAN_POWER_AND_MODES.md)). Trong bản ghi CSV: có lúc nào báo động trong cửa sổ 10 giây đó. Mức WARNING không bật cờ này |
 | `0x20` | `SPO2_INVALID` | SpO2 không hợp lệ: thuật toán chưa tính xong (`spo2 = 0`) hoặc nhịp tim không hợp lệ |
 | `0x40` | `TEMP_UNSTABLE` | Chưa cân bằng nhiệt: nhiệt độ cơ thể là số tạm thời (đã dự đoán), hoặc chưa có (dưới 1 phút / không đeo) |
 | `0x80` | `TEMP_UNCALIBRATED` | Nhiệt độ cơ thể dùng độ lệch mặc định, chưa hiệu chuẩn |

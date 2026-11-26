@@ -25,6 +25,7 @@ m5sticks3-health-device/
 │   │       ├── domain/
 │   │       │   ├── HealthReading.h
 │   │       │   ├── BodyTemperature.h       (*) trạng thái, ngưỡng, cờ nhiệt độ cơ thể
+│   │       │   ├── EarlyWarning.h          (*) điểm cảnh báo sớm theo ngưỡng NEWS2
 │   │       │   ├── MeasurementLog.h
 │   │       │   ├── DeviceStatus.h
 │   │       │   └── TimeInfo.h
@@ -36,7 +37,7 @@ m5sticks3-health-device/
 │   │       │   ├── ILogRepository.h
 │   │       │   ├── IConnectivity.h
 │   │       │   ├── IConfigRepository.h     (*)
-│   │       │   ├── IAlertService.h
+│   │       │   ├── IAlarmOutput.h          (*) còi báo động (thay cho IAlertService)
 │   │       │   └── IDisplay.h
 │   │       │
 │   │       ├── protocol/                   (*)
@@ -53,7 +54,9 @@ m5sticks3-health-device/
 │   │           ├── LogService.h
 │   │           ├── LogService.cpp
 │   │           ├── SyncService.h
-│   │           └── SyncService.cpp
+│   │           ├── SyncService.cpp
+│   │           ├── AlertService.h           (*) lọc theo thời gian, tạm tắt còi
+│   │           └── AlertService.cpp         (*)
 │   │
 │   ├── sticks3_platform/
 │   │   └── src/
@@ -89,14 +92,15 @@ m5sticks3-health-device/
 │   │       │   └── PreferencesConfigRepository.cpp
 │   │       │
 │   │       └── alert/
-│   │           ├── M5AlertService.h
-│   │           └── M5AlertService.cpp
+│   │           ├── StickS3Alarm.h          (*) còi trên loa có sẵn (M5.Speaker)
+│   │           └── StickS3Alarm.cpp        (*)
 │   │
 │   ├── devtools/                       (*) chỉ build khi VC_ENABLE_DEVTOOLS
 │   │   └── src/
 │   │       ├── SerialMirror.h / .cpp       mirror canvas qua Serial (gói v2)
 │   │       ├── SerialRemote.h / .cpp       lệnh Serial -> AppEvent (nút ảo)
-│   │       └── TelemetryPrinter.h / .cpp   log số liệu + dòng @DATA
+│   │       ├── TelemetryPrinter.h / .cpp   log số liệu + dòng @DATA
+│   │       └── VitalsPresets.h             (*) tình huống giả lập cho bộ cảnh báo (phím 0–8)
 │   │
 │   └── ui/
 │       └── src/
@@ -111,6 +115,7 @@ m5sticks3-health-device/
 │               ├── BootScreen.h
 │               ├── HomeScreen.h
 │               ├── MeasuringScreen.h       (dùng chung cho Temperature / HeartRate / SpO2)
+│               ├── AlertScreen.h           (*) màn hình báo động CRITICAL
 │               ├── ResultScreen.h
 │               ├── ConnectionScreen.h
 │               ├── SettingsScreen.h
@@ -137,6 +142,8 @@ m5sticks3-health-device/
     ├── test_ble_protocol/              (*)
     ├── test_log_service/               (*)
     ├── test_sync_service/              (*)
+    ├── test_early_warning/             (*)
+    ├── test_alert_service/             (*)
     ├── test_time_service/
     └── test_measurement_service/
 
@@ -157,5 +164,6 @@ m5sticks3-health-device/
 - **`protocol/BleProtocol`**: mã hóa/giải mã gói BLE nằm trong `app_core`, không phụ thuộc NimBLE, để test được trên máy tính. `BleManager` chỉ truyền byte.
 - **`ports/IConfigRepository.h`**: cấu hình lưu bền (hiện là múi giờ), do `PreferencesConfigRepository` lưu trong NVS.
 - **`docs/`**: tài liệu cho nhóm khác (app điện thoại).
+- **Cảnh báo:** `EarlyWarning.h` tính điểm (hàm thuần), `AlertService` lọc theo thời gian và quản lý tạm tắt còi, cả hai test được trên máy tính. Phần cứng chỉ có `IAlarmOutput` (phát mẫu âm), nên `ports/IAlertService.h` ban đầu được thay bằng `IAlarmOutput.h`.
 
-Hiện mới có những phần mà code đang dùng. Các file còn lại trong cây trên (WiFi/NTP, alert, Settings/Connection/Diagnostic/Result screen, MockSensorProvider, `test_time_service`, `test_measurement_service`) sẽ thêm ở các đợt sau.
+Hiện mới có những phần mà code đang dùng. Các file còn lại trong cây trên (WiFi/NTP, Settings/Connection/Diagnostic/Result screen, MockSensorProvider, `test_time_service`, `test_measurement_service`) sẽ thêm ở các đợt sau.

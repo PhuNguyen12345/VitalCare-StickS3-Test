@@ -242,8 +242,25 @@ void test_not_worn_sets_loose() {
     );
 }
 
+// Báo động CRITICAL dù chỉ một lúc trong cửa sổ 10 giây: bản ghi có cờ ALERT
+void test_alert_flag_marks_window() {
+    FakeRepository repo;
+    LogService service(repo, 1000, 10000);
+    service.begin(0);
+
+    for (uint32_t now = 100; now <= 20000; now += 100) {
+        bool alert = now >= 3000 && now <= 4000;
+        service.update(now, reading(34.0f, 70, 97, 90, 3), stableBody(), 1761550000 + now / 1000, true, alert);
+    }
+
+    TEST_ASSERT_EQUAL(2, repo.records.size());
+    TEST_ASSERT_EQUAL_UINT8(LogFlags::ALERT, repo.records[0].flags);
+    TEST_ASSERT_EQUAL_UINT8(0, repo.records[1].flags);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_alert_flag_marks_window);
     RUN_TEST(test_no_record_before_window_ends);
     RUN_TEST(test_averages_valid_samples);
     RUN_TEST(test_no_finger_sets_bio_invalid);

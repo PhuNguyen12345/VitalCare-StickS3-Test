@@ -86,7 +86,7 @@ Ghi chú:
 | 1 | Đo dòng tiêu thụ ở 4 cấu hình: hiện tại / tắt màn hình / ngủ sâu / ngủ sâu + tắt cảm biến | — |
 | 2 | Màn hình tự tắt + đo định kỳ có ngủ sâu + cửa sổ BLE sau mỗi lần đo | 1 |
 | 3 | Phiên live theo nút bấm | 2 |
-| 4 | Cảnh báo: đo lại xác nhận, cờ `ALERT`/`LOOSE`, lệnh `SET_THRESHOLDS` | 2 |
+| 4 | Cảnh báo tại chỗ theo ngưỡng NEWS2 (xem [mục 7](#7-cảnh-báo-tại-chỗ-trên-thiết-bị)). Giai đoạn 1 không phụ thuộc bước 2; khi có ngủ sâu thì thiết bị phải thức trong lúc đang CRITICAL | — |
 | 5 | Định danh thiết bị cho nghiệp vụ cấp phát | — |
 
 ## 6. Bước 0 — Chuẩn hóa nhiệt độ cơ thể
@@ -193,14 +193,93 @@ Còn thiếu: đường cong cân bằng đầy đủ từ lúc thiết bị ngu
 - Thêm một MAX30205 thứ hai quay ra ngoài để bù nhiệt độ môi trường, hoặc làm phương pháp dòng nhiệt hai cảm biến.
 - Hoặc đổi vị trí đo sang nách/ngực.
 
-## 7. Câu hỏi cần nhóm chốt
+### Giai đoạn D — nền cá nhân (giảm phụ thuộc vào hiệu chuẩn)
+
+**Vấn đề:**
+- Hiệu chuẩn phụ thuộc vào người bên ngoài (Healthcare Staff, nhiệt kế). Khi bệnh nhân dùng thiết bị độc lập mà chưa hiệu chuẩn, số tuyệt đối có thể lệch 1–2 °C. Độ lệch mặc định 2,2 °C chỉ lấy từ 1 người, và còn phụ thuộc chế độ chạy (A1).
+- Kể cả đã hiệu chuẩn, nhiệt độ da cổ tay vẫn trôi theo nhiệt độ phòng, nhịp ngày đêm và vận động. Hiệu chuẩn chỉ sửa độ lệch tại một thời điểm.
+
+**Hướng giải quyết:** thiết bị tự học **mức nền của chính người đeo**, rồi cảnh báo theo **mức chênh so với nền**, không theo số tuyệt đối. Các đồng hồ thông minh thương mại cũng hiển thị nhiệt độ cổ tay dưới dạng chênh lệch so với nền, không phải thân nhiệt tuyệt đối.
+- **Nền:** trung bình nhiệt độ cơ thể ước tính trong các khoảng đã cân bằng (không có cờ `TEMP_UNSTABLE`) của vài giờ đeo đầu tiên. Sau đó cập nhật chậm, ví dụ trung bình trượt nhiều ngày. Lưu vào NVS theo từng người đeo, và xóa khi cấp phát thiết bị cho bệnh nhân khác.
+- **Cảnh báo sốt theo nền:** tăng ≥ 1,0 °C so với nền, kéo dài ≥ 30 phút. Ngưỡng cần thu số liệu để chốt.
+- **Không cần hiệu chuẩn.** Sai lệch hệ thống của độ lệch mặc định bị triệt tiêu khi lấy hiệu (nhiệt độ hiện tại − nền).
+- Chạy **song song** với cảnh báo theo NEWS2 (mục 7). Khi đã hiệu chuẩn thì số tuyệt đối đáng tin hơn; khi chưa thì vẫn phát hiện được xu hướng sốt.
+
+**Hướng kết hợp đề xuất:**
+- B1: hiệu chuẩn lúc cấp phát thiết bị, khi đã có màn hình hiệu chuẩn trên app.
+- B2: độ lệch mặc định đo trên 5–10 người, ở chế độ chạy thật (sau bước 2).
+- D: nền cá nhân.
+- Dữ liệu thô `t100` vẫn được lưu đầy đủ, nên backend có thể tính lại khi cải tiến thuật toán.
+
+## 7. Cảnh báo tại chỗ trên thiết bị
+
+Tham chiếu: [ALERT_MECHANISM.md](ALERT_MECHANISM.md) (phân tích firmware của thiết bị prototype 2.8 inch). Các đề xuất trong đó được điều chỉnh lại cho đúng phần cứng và giao thức của StickS3.
+
+**Vai trò:** backend vẫn là nơi quyết định cảnh báo, với ngưỡng riêng của từng bệnh nhân (mục 4). Cảnh báo trên thiết bị dùng để **phản ứng tại chỗ** và **gắn cờ để dữ liệu được ưu tiên xử lý**.
+
+### Ngưỡng: NEWS2, chỉ 3 chỉ số
+
+Nguồn: Royal College of Physicians, *National Early Warning Score (NEWS) 2*, 2017. Thiết bị chỉ đo được mạch, SpO2 và nhiệt độ, thiếu nhịp thở, huyết áp, ý thức và thông tin thở oxy. Vì vậy điểm của thiết bị **không phải điểm NEWS2**: tối đa 9 thay vì 20, và luôn ≤ NEWS2 thật. Gọi là **"điểm cảnh báo sớm dựa trên NEWS2 (3 chỉ số)"**.
+
+| Chỉ số | 3 | 2 | 1 | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|---|---|---|
+| Mạch (lần/phút) | ≤ 40 | | 41–50 | 51–90 | 91–110 | 111–130 | ≥ 131 |
+| SpO2 Scale 1 (%) | ≤ 91 | 92–93 | 94–95 | ≥ 96 | | | |
+| Nhiệt độ (°C) | ≤ 35,0 | | 35,1–36,0 | 36,1–38,0 | 38,1–39,0 | ≥ 39,1 | |
+
+- **Mỗi chỉ số chỉ tính khi đang có số hợp lệ.**
+  - Mạch và SpO2: theo `evaluateBioSample()`, tức là chỉ khi đang đặt ngón tay.
+  - Nhiệt độ: chỉ khi đã cân bằng (không có `TEMP_UNSTABLE`), vì số tạm thời có thể lệch ±0,7 °C.
+  - Nhiệt độ đo liên tục, nên vẫn được đánh giá cả khi không đặt ngón tay.
+- **SpO2 dùng Scale 1.** Scale 2 (bệnh nhân suy hô hấp tăng CO₂, mục tiêu 88–92%) chỉ dùng khi bác sĩ chỉ định, và để ở giai đoạn 3.
+- **Phân mức:**
+
+  | Điều kiện | Mức | Thiết bị |
+  |---|---|---|
+  | Không có chỉ số nào | NONE | Không hiển thị gì |
+  | Tổng = 0 | NORMAL | Không hiển thị gì |
+  | Tổng 1–4, không có chỉ số nào 3 điểm | WARNING | **Chỉ báo trên màn hình** (viền và dòng chữ màu hổ phách), **không kêu** |
+  | Có một chỉ số 3 điểm ("red score") hoặc tổng ≥ 5 | CRITICAL | Màn hình cảnh báo + còi |
+
+- **Lưu ý về nhiệt độ:** theo NEWS2, phía sốt tối đa chỉ 2 điểm (≥ 39,1 °C). Vì vậy **chỉ riêng sốt thì chỉ ở mức WARNING**. Nhiệt độ chỉ gây CRITICAL khi ≤ 35,0 °C (hạ thân nhiệt), hoặc khi cộng với mạch/SpO2 cho tổng ≥ 5.
+  - Ở cổ tay, đeo lỏng hoặc phòng lạnh có thể làm số ước tính tụt xuống dưới 35 °C mà không phải hạ thân nhiệt thật. Đây là **rủi ro báo động giả** cần theo dõi khi chạy thử (xem quy tắc 5 phút bên dưới).
+
+### Quyết định đã chốt (2026-11-26)
+
+| Mục | Giá trị |
+|---|---|
+| Vào CRITICAL | Điều kiện CRITICAL kéo dài liên tục **8 giây** |
+| Giá trị cực đoan, báo ngay | SpO2 ≤ 85%, mạch < 35 hoặc > 160 lần/phút |
+| Nhiệt độ chưa hiệu chuẩn | Vẫn cho phép CRITICAL với độ lệch mặc định, nhưng khi CRITICAL **chỉ do nhiệt độ** thì phải kéo dài liên tục **5 phút**. Màn hình ghi "chưa hiệu chuẩn" |
+| Thoát CRITICAL | Số đo hợp lệ không còn CRITICAL trong **15 giây** liên tục. Mất tín hiệu (rút ngón tay, tháo thiết bị) **không** làm tự thoát |
+| Tắt còi | **Giữ nút A ≥ 1,5 giây.** Chỉ tạm dừng âm thanh **120 giây**, màn hình cảnh báo vẫn giữ, có đếm ngược |
+| Kêu lại | Hết thời gian tạm dừng mà số đo hiện tại vẫn CRITICAL; hoặc tổng điểm **tăng** so với lúc tắt |
+| Mất tín hiệu sau khi đã tắt còi | Màn hình cảnh báo giữ nguyên, không kêu, nhắc "đo lại", cho đến khi có số đo mới |
+| Còi | Loa có sẵn của StickS3 (ES8311, I2S trên G14/G15/G17/G18, không đụng chân cảm biến). Phát âm trong task riêng của M5Unified, không chặn vòng lặp. Mẫu âm dạng xung theo tinh thần IEC 60601-1-8 mức cao: 10 xung theo nhóm 3–2–3–2, sau đó nghỉ. **Sóng vuông 2,7 kHz** (26/11): ở 880 Hz sóng sin, loa nhỏ nghe quá nhỏ. IEC khuyến nghị 150–1000 Hz, nên chỗ này lệch chuẩn để ưu tiên nghe được. **Đã chạy thử trên thiết bị và chốt làm chuẩn:** còi kêu khi chạy pin ở âm lượng 180, thiết bị không tự khởi động lại |
+| Âm lượng | **Chạy pin: ≤ 70%** (khuyến cáo của M5Stack: trên 75% khi chạy pin có thể làm thiết bị tự khởi động lại). Cắm USB: được to hơn |
+| Cờ `ALERT` (0x10) trong `live` và CSV | Bật khi thiết bị đang ở mức CRITICAL. Định dạng không đổi, giao thức vẫn v2 |
+
+### Lộ trình cảnh báo
+
+| Giai đoạn | Nội dung | Thay đổi giao thức |
+|---|---|---|
+| **1** (đang làm) | Tính điểm, lọc theo thời gian, còi, tắt bằng giữ nút, màn hình cảnh báo, cờ `ALERT`. Có test native | Không |
+| 2 | `status` thêm mức cảnh báo, điểm và cờ `LOW_BATTERY` (0x20). Characteristic `alert` gửi sự kiện RAISED / SILENCED / ESCALATED / CLEARED. Opcode `ACK_ALERT` (0x08). CSV `#v4` thêm cột `ews`. Cảnh báo pin yếu, cảnh báo mất tín hiệu | v3 |
+| 3 | Ngưỡng cấu hình qua BLE (`SET_THRESHOLDS`, lưu NVS), SpO2 Scale 2, cảnh báo sốt theo nền cá nhân (mục 6, giai đoạn D), kênh báo phụ (rung, LED; cần thêm phần cứng) | v3+ |
+
+**Giới hạn cần ghi rõ trong báo cáo:**
+- NEWS2 dành cho người lớn trong bệnh viện, đo từng lần bởi nhân viên y tế; không dùng cho phụ nữ mang thai hay người dưới 16 tuổi; chưa được kiểm định cho thiết bị đeo đo tự động.
+- Thiết bị **tham chiếu ngưỡng NEWS2 để sàng lọc**, không thay thế đánh giá lâm sàng.
+- SpO2 chưa hiệu chuẩn cho vỏ thiết bị.
+
+## 8. Câu hỏi cần nhóm chốt
 
 - [ ] ❓ **Chu kỳ đo** mong muốn: 15 / 30 / 60 phút?
 - [ ] ❓ Bệnh nhân **phải bấm nút trên thiết bị mới xem được live** — có chấp nhận được không?
 - [ ] ❓ **Độ trễ cảnh báo** chấp nhận được: vài phút, hay gần như tức thì?
 - [ ] ❓ **M5StickS3 là phần cứng cuối cùng** của đồ án, hay chỉ là bản thử nghiệm?
-- [ ] ❓ Có dùng **âm thanh (loa/buzzer)** để báo cảnh báo tại chỗ không?
-- [ ] ❓ Ai đặt **ngưỡng cảnh báo** (bác sĩ cho từng bệnh nhân, hay ngưỡng chung của phòng khám)?
+- [x] ~~Có dùng **âm thanh** để báo cảnh báo tại chỗ không?~~ Có, dùng loa có sẵn, chỉ cho mức CRITICAL (2026-11-26)
+- [ ] ❓ Ai đặt **ngưỡng cảnh báo** (bác sĩ cho từng bệnh nhân, hay ngưỡng chung của phòng khám)? Hiện thiết bị dùng ngưỡng NEWS2 mặc định (mục 7)
 - [ ] ❓ Backend/App: điện thoại bệnh nhân có tải dữ liệu lên **ngay sau mỗi lần sync** không (để Caregiver xem gần realtime)?
 - [x] ~~Nhóm có mua nhiệt kế y tế không?~~ Đã có nhiệt kế điện tử đo miệng (2026-11-03)
 - [ ] ❓ App hiển thị nhiệt độ thế nào khi **chưa hiệu chuẩn**: hiện số kèm nhãn "ước tính", hay ẩn đi?

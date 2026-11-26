@@ -16,12 +16,14 @@ public:
 
     // body: nhiệt độ cơ thể ước tính tại thời điểm update.
     // epochUtc = 0 nếu chưa đọc được giờ; timeReliable = giờ đã được chỉnh.
+    // alertActive: thiết bị đang báo động CRITICAL (bật cờ ALERT cho bản ghi của cửa sổ này)
     void update(
         uint32_t nowMs,
         const HealthReading& reading,
         const BodyTemperature& body,
         uint32_t epochUtc,
-        bool timeReliable
+        bool timeReliable,
+        bool alertActive = false
     );
 
     uint32_t recordsWritten() const { return recordsWritten_; }
@@ -49,4 +51,7 @@ private:
 
     uint32_t spo2Sum_ = 0;
     uint16_t spo2Count_ = 0;
+
+    // Có lúc nào trong cửa sổ đang báo động CRITICAL
+    bool alertInWindow_ = false;
 };

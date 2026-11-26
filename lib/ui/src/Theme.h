@@ -18,4 +18,7 @@ constexpr uint8_t BATTERY_CRITICAL = 10;
 constexpr uint16_t BLE_CONNECTED = 0x4D9F;
 constexpr uint16_t BLE_SYNCING = TFT_ORANGE;
 
+// Cảnh báo mức WARNING: hổ phách
+constexpr uint16_t ALERT_WARNING = 0xFD20;
+
 }  // namespace Theme

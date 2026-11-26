@@ -16,8 +16,11 @@ void LogService::update(
     const HealthReading& reading,
     const BodyTemperature& body,
     uint32_t epochUtc,
-    bool timeReliable
+    bool timeReliable,
+    bool alertActive
 ) {
+    alertInWindow_ |= alertActive;
+
     if (nowMs - lastSampleMs_ >= sampleIntervalMs_) {
         lastSampleMs_ = nowMs;
         addSample(reading);
@@ -84,6 +87,10 @@ void LogService::writeRecord(uint32_t nowMs, const BodyTemperature& body, uint32
         record.flags |= LogFlags::SPO2_INVALID;
     }
 
+    if (alertInWindow_) {
+        record.flags |= LogFlags::ALERT;
+    }
+
     if (repository_.append(record)) {
         recordsWritten_++;
     }
@@ -97,4 +104,5 @@ void LogService::resetWindow() {
     heartRateCount_ = 0;
     spo2Sum_ = 0;
     spo2Count_ = 0;
+    alertInWindow_ = false;
 }
