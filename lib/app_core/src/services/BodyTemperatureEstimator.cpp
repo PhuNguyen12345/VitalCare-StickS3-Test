@@ -36,7 +36,7 @@ void BodyTemperatureEstimator::update(uint32_t nowMs, const HealthReading& readi
 
     current_.skinC = reading.temperatureC;
 
-    // Không đeo: bắt đầu lại từ đầu khi đeo lên
+    // Not worn: start over when put back on
     if (reading.temperatureC < MIN_WORN_SKIN_C) {
         resetWindow();
         current_.state = BodyTemperatureState::NotWorn;
@@ -48,7 +48,7 @@ void BodyTemperatureEstimator::update(uint32_t nowMs, const HealthReading& readi
 }
 
 void BodyTemperatureEstimator::addSample(uint32_t nowMs, float skinC) {
-    // Bỏ mẫu cũ hơn cửa sổ cân bằng
+    // Drop samples older than the equilibrium window
     size_t keep = 0;
 
     for (size_t i = 0; i < sampleCount_; i++) {
@@ -72,7 +72,7 @@ void BodyTemperatureEstimator::addSample(uint32_t nowMs, float skinC) {
 void BodyTemperatureEstimator::evaluate() {
     const Sample& newest = samples_[sampleCount_ - 1];
 
-    // Các mẫu trong 1 phút gần nhất
+    // Samples within the last 1 minute
     size_t recentFirst = sampleCount_ - 1;
 
     while (recentFirst > 0 && newest.ms - samples_[recentFirst - 1].ms <= AVERAGE_WINDOW_MS) {
@@ -89,7 +89,7 @@ void BodyTemperatureEstimator::evaluate() {
 
     uint32_t span = newest.ms - samples_[0].ms;
 
-    // Chưa đủ 1 phút: chưa có số
+    // Less than 1 minute: no value yet
     if (span < FIRST_ESTIMATE_MS) {
         current_.state = BodyTemperatureState::Measuring;
         skinEstimateC_ = NAN;
@@ -97,8 +97,8 @@ void BodyTemperatureEstimator::evaluate() {
         return;
     }
 
-    // Đã cân bằng: đủ khoảng 3 phút dữ liệu (trừ 1 chu kỳ lấy mẫu vì lệch thời gian)
-    // và độ dốc trên cả cửa sổ đủ nhỏ
+    // At equilibrium: about 3 minutes of data (minus 1 sample period for timing jitter)
+    // and the slope over the whole window is small enough
     bool fullWindow = span + SAMPLE_INTERVAL_MS >= STABLE_WINDOW_MS;
 
     if (fullWindow && fabsf(slopeFrom(0)) <= MAX_STABLE_RATE_C_PER_MIN) {
@@ -108,8 +108,8 @@ void BodyTemperatureEstimator::evaluate() {
         return;
     }
 
-    // Chưa cân bằng: dự đoán nhiệt độ da khi cân bằng từ độ dốc 1 phút gần nhất.
-    // Chỉ bù khi da đang ấm lên, và giới hạn để nhiễu không đẩy số quá xa
+    // Not at equilibrium: predict the equilibrium skin temperature from the last 1-minute slope.
+    // Only compensate while the skin is warming, and clamp so noise cannot push the value too far
     float correction = WARMUP_TIME_CONSTANT_MIN * slopeFrom(recentFirst);
 
     if (correction < 0) {
@@ -130,7 +130,7 @@ float BodyTemperatureEstimator::slopeFrom(size_t first) const {
         return 0;
     }
 
-    // Hồi quy tuyến tính, ít bị nhiễu hơn so với lấy đầu - cuối
+    // Linear regression, less sensitive to noise than first-minus-last
     float meanX = 0;
     float meanY = 0;
 

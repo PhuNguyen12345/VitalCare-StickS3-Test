@@ -1,10 +1,10 @@
 #pragma once
 
 // ======================================================
-// Cờ build
+// Build flags
 // ======================================================
 
-// Bật mirror màn hình, lệnh Serial từ xa và dòng @DATA (lib/devtools)
+// Enables screen mirroring, remote Serial commands and the @DATA line (lib/devtools)
 #ifndef VC_ENABLE_DEVTOOLS
 #define VC_ENABLE_DEVTOOLS 1
 #endif

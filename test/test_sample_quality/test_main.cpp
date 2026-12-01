@@ -47,7 +47,7 @@ void test_confidence_threshold() {
     BioSampleQuality below = evaluateBioSample(finger(70, 98, threshold - 1));
     TEST_ASSERT_TRUE(below.fingerDetected);
     TEST_ASSERT_FALSE(below.heartRateValid);
-    TEST_ASSERT_FALSE(below.spo2Valid);  // SpO2 cũng không tin khi nhịp tim chưa tin
+    TEST_ASSERT_FALSE(below.spo2Valid);  // SpO2 is not trusted either when heart rate is not trusted
 }
 
 void test_spo2_zero_or_out_of_range() {

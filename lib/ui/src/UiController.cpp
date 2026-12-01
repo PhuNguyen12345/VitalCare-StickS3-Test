@@ -5,7 +5,7 @@ UiController::UiController(M5GFX& display) : canvas_(&display) {}
 bool UiController::begin(int16_t width, int16_t height) {
     canvas_.setColorDepth(16);
 
-    // Cố định kích thước canvas, không phụ thuộc vào việc dò LCD
+    // Fixed canvas size, independent of LCD detection
     if (!canvas_.createSprite(width, height)) {
         return false;
     }
@@ -23,7 +23,7 @@ void UiController::showBoot() {
 }
 
 void UiController::render(const AppViewModel& model) {
-    // Báo động CRITICAL thay cho trang hiện tại
+    // CRITICAL alarm replaces the current page
     if (model.alert.critical()) {
         alertScreen_.draw(canvas_, model);
         present(alertScreen_.name());
@@ -33,7 +33,7 @@ void UiController::render(const AppViewModel& model) {
     Screen& screen = screenFor(model.page);
     screen.draw(canvas_, model);
 
-    // WARNING: chỉ báo trên màn hình, không kêu
+    // WARNING: on-screen only, no sound
     if (model.alert.level == AlertLevel::Warning) {
         drawWarningOverlay(model.alert, model.vitalsSimulated);
     }
@@ -41,7 +41,7 @@ void UiController::render(const AppViewModel& model) {
     present(screen.name());
 }
 
-// Viền màu hổ phách và dòng nhắc thay cho footer của trang
+// Amber border and a hint line replace the page footer
 void UiController::drawWarningOverlay(const AlertStatus& alert, bool simulated) {
     constexpr int32_t FOOTER_HEIGHT = 18;
     constexpr int32_t BORDER = 2;

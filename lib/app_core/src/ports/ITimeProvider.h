@@ -9,6 +9,6 @@ public:
     virtual bool begin() = 0;
     virtual bool read(TimeInfo& out) = 0;
 
-    // Ghi ngày giờ (UTC) xuống đồng hồ
+    // Writes the date and time (UTC) to the clock
     virtual bool write(const TimeInfo& time) = 0;
 };

@@ -3,7 +3,7 @@
 #include <stdio.h>
 
 // ======================================================
-// Cập nhật
+// Update
 // ======================================================
 
 void AlertService::update(uint32_t nowMs, const VitalSigns& vitals) {
@@ -17,9 +17,9 @@ void AlertService::update(uint32_t nowMs, const VitalSigns& vitals) {
         updateNormal(nowMs, vitals, score);
     }
 
-    // Còi: kêu khi đang CRITICAL, trừ lúc đang tạm dừng.
-    // Hết thời gian tạm dừng chỉ kêu lại nếu số đo hiện tại vẫn CRITICAL;
-    // mất tín hiệu thì giữ im lặng, chờ đo lại
+    // Alarm: sounds while CRITICAL, except when silenced.
+    // When the silence period ends, sound again only if the current reading is still CRITICAL;
+    // if the signal is lost, stay quiet and wait for a new reading
     if (status_.critical() && status_.silenced) {
         uint32_t elapsed = nowMs - silencedAtMs_;
 
@@ -52,7 +52,7 @@ void AlertService::updateNormal(uint32_t nowMs, const VitalSigns& vitals, const 
         pendingSinceMs_ = nowMs;
     }
 
-    // CRITICAL chỉ do nhiệt độ chưa hiệu chuẩn: chờ 5 phút; còn lại chờ 8 giây
+    // CRITICAL caused only by uncalibrated temperature: wait 5 minutes; otherwise wait 8 seconds
     uint32_t required = AlertTiming::CONFIRM_MS;
 
     if (!score.criticalWithoutTemperature && !vitals.temperatureCalibrated) {
@@ -64,7 +64,7 @@ void AlertService::updateNormal(uint32_t nowMs, const VitalSigns& vitals, const 
         return;
     }
 
-    // Chưa xác nhận: chỉ báo trên màn hình như WARNING
+    // Not yet confirmed: show on screen as WARNING only
     status_.level = AlertLevel::Warning;
 }
 
@@ -73,7 +73,7 @@ void AlertService::updateCritical(uint32_t nowMs, const VitalSigns& vitals, cons
         clearing_ = false;
         status_.signalLost = false;
 
-        // Xấu đi trong lúc tạm dừng còi: kêu lại ngay
+        // Worsened while silenced: sound again immediately
         if (status_.silenced && score.total > scoreAtSilence_) {
             status_.silenced = false;
 
@@ -86,8 +86,8 @@ void AlertService::updateCritical(uint32_t nowMs, const VitalSigns& vitals, cons
         return;
     }
 
-    // Không còn CRITICAL: chỉ thoát khi có số đo thật của các chỉ số đã gây cảnh báo.
-    // Rút ngón tay hay tháo thiết bị không được làm báo động tự biến mất
+    // No longer CRITICAL: only exit once the parameters that caused the alert have real readings again.
+    // Removing the finger or taking off the device must not make the alarm disappear by itself
     status_.signalLost = alarmVitalsMissing(vitals);
 
     if (status_.signalLost) {
@@ -135,7 +135,7 @@ bool AlertService::acknowledge(uint32_t nowMs) {
 }
 
 // ======================================================
-// Hỗ trợ
+// Helpers
 // ======================================================
 
 void AlertService::raise(const VitalSigns& vitals, const EarlyWarningScore& score) {
@@ -166,7 +166,7 @@ void AlertService::rememberAlarm(const VitalSigns& vitals, const EarlyWarningSco
     status_.temperatureUncalibrated = score.temperature > 0 && !vitals.temperatureCalibrated;
 }
 
-// Chỉ số nào có điểm lúc báo động thì phải có số đo lại mới được thoát
+// Any parameter that scored during the alarm must be re-measured before exiting
 bool AlertService::alarmVitalsMissing(const VitalSigns& vitals) const {
     const EarlyWarningScore& alarm = status_.alarmScore;
 

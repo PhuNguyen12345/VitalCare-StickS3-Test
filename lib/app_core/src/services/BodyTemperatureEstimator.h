@@ -7,22 +7,22 @@
 #include "domain/HealthReading.h"
 #include "ports/IConfigRepository.h"
 
-// Ước tính nhiệt độ cơ thể = nhiệt độ da + độ lệch (xem TemperatureThresholds):
-// - sau 1 phút đeo: số tạm thời, nhiệt độ da được dự đoán tới lúc cân bằng
-// - khi đã cân bằng: trung bình da 1 phút, dùng được để hiệu chuẩn
+// Estimates body temperature = skin temperature + offset (see TemperatureThresholds):
+// - after 1 minute of wear: provisional value, skin temperature predicted to equilibrium
+// - at equilibrium: 1-minute skin average, usable for calibration
 class BodyTemperatureEstimator {
 public:
-    // config có thể là nullptr (dùng khi test): độ lệch không được lưu bền
+    // config may be nullptr (used in tests): the offset is not persisted
     explicit BodyTemperatureEstimator(IConfigRepository* config);
 
-    // Đọc độ lệch đã hiệu chuẩn (nếu có)
+    // Loads the calibrated offset (if any)
     void begin(uint32_t nowMs);
     void update(uint32_t nowMs, const HealthReading& reading);
 
     const BodyTemperature& current() const { return current_; }
 
-    // Hiệu chuẩn bằng nhiệt độ tham chiếu (nhiệt kế đo miệng).
-    // Chỉ thành công khi đã cân bằng nhiệt và độ lệch hợp lý.
+    // Calibrates against a reference temperature (oral thermometer).
+    // Only succeeds at thermal equilibrium and with a plausible offset.
     bool calibrate(float referenceC);
 
     bool setOffset(float offsetC);
@@ -39,7 +39,7 @@ private:
     void addSample(uint32_t nowMs, float skinC);
     void evaluate();
 
-    // Độ dốc (°C/phút) bằng hồi quy tuyến tính trên các mẫu từ vị trí first tới cuối
+    // Slope (°C/min) by linear regression over the samples from position first to the end
     float slopeFrom(size_t first) const;
     void resetWindow();
 
@@ -52,9 +52,9 @@ private:
     uint32_t lastSampleMs_ = 0;
     bool sampledOnce_ = false;
 
-    // Trung bình da 1 phút gần nhất (dùng cho cả ước tính và hiệu chuẩn)
+    // 1-minute skin average (used for both estimation and calibration)
     float skinAverageC_ = NAN;
 
-    // Nhiệt độ da dùng để tính nhiệt độ cơ thể (đã dự đoán nếu chưa cân bằng)
+    // Skin temperature used to compute body temperature (predicted if not at equilibrium)
     float skinEstimateC_ = NAN;
 };

@@ -1,38 +1,38 @@
 #include "alert/StickS3Alarm.h"
 
 // ======================================================
-// Mẫu âm mức cao, theo tinh thần IEC 60601-1-8:
-// 10 xung theo nhóm 3–2–3–2, mỗi xung 150 ms, cách nhau 100 ms, nghỉ 3 s rồi lặp lại.
-// Tần số 2.7 kHz, sóng vuông: xem chú thích bên dưới.
-// Xung ngắn giữ dòng trung bình thấp khi chạy pin
+// High-priority sound pattern, in the spirit of IEC 60601-1-8:
+// 10 pulses grouped 3–2–3–2, each pulse 150 ms, 100 ms apart, 3 s pause, then repeat.
+// 2.7 kHz square wave: see the note below.
+// Short pulses keep the average current low on battery
 // ======================================================
 
 namespace {
 
-// Loa của StickS3 rất nhỏ: phát hiệu quả nhất quanh 2–4 kHz (cũng là vùng tai nhạy nhất).
-// IEC 60601-1-8 khuyến nghị tần số cơ bản 150–1000 Hz, nhưng ở 880 Hz loa này nghe rất nhỏ,
-// nên ưu tiên nghe được rõ. Đổi tần số không làm tăng dòng như tăng âm lượng
+// The StickS3 speaker is very small: it is most efficient around 2–4 kHz (also where the ear is most sensitive).
+// IEC 60601-1-8 recommends a fundamental of 150–1000 Hz, but at 880 Hz this speaker is very quiet,
+// so audibility takes priority. Changing frequency does not increase current the way raising volume does
 constexpr float PULSE_FREQUENCY_HZ = 2700.0f;
 constexpr uint32_t PULSE_MS = 150;
 
-// Một chu kỳ sóng vuông (8-bit, 128 là điểm giữa như bảng sin mặc định của M5Unified).
-// Cùng biên độ, sóng vuông có năng lượng gấp đôi sóng sin nên nghe to hơn
+// One square wave cycle (8-bit, 128 is the midpoint like M5Unified's default sine table).
+// At the same amplitude, a square wave has twice the energy of a sine wave, so it sounds louder
 constexpr uint8_t SQUARE_WAVE[16] = {
     255, 255, 255, 255, 255, 255, 255, 255,
     1, 1, 1, 1, 1, 1, 1, 1
 };
 
-// Thời điểm bắt đầu mỗi xung trong một chu kỳ (ms)
+// Start time of each pulse within one cycle (ms)
 constexpr uint32_t PULSE_STARTS[] = {
-    0, 250, 500,          // 3 xung
-    850, 1100,            // 2 xung
-    2100, 2350, 2600,     // 3 xung
-    2950, 3200            // 2 xung
+    0, 250, 500,          // 3 pulses
+    850, 1100,            // 2 pulses
+    2100, 2350, 2600,     // 3 pulses
+    2950, 3200            // 2 pulses
 };
 
 constexpr uint8_t PULSE_COUNT = sizeof(PULSE_STARTS) / sizeof(PULSE_STARTS[0]);
 
-// Xung cuối kết thúc ở 3350 ms, nghỉ 3 s
+// Last pulse ends at 3350 ms, then a 3 s pause
 constexpr uint32_t CYCLE_MS = 6350;
 
 }  // namespace
@@ -63,14 +63,14 @@ void StickS3Alarm::update(uint32_t nowMs) {
 
     uint32_t elapsed = nowMs - cycleStartMs_;
 
-    // Hết chu kỳ: bắt đầu chu kỳ mới
+    // End of cycle: start a new cycle
     if (elapsed >= CYCLE_MS) {
         cycleStartMs_ += (elapsed / CYCLE_MS) * CYCLE_MS;
         elapsed = nowMs - cycleStartMs_;
         nextPulse_ = 0;
     }
 
-    // Loop chạy mỗi khoảng 10 ms; chỉ phát xung tới hạn gần nhất, không dồn xung bị trễ
+    // Loop runs about every 10 ms; only play the most recent due pulse, do not queue up late pulses
     if (nextPulse_ < PULSE_COUNT && elapsed >= PULSE_STARTS[nextPulse_]) {
         while (nextPulse_ + 1 < PULSE_COUNT && elapsed >= PULSE_STARTS[nextPulse_ + 1]) {
             nextPulse_++;

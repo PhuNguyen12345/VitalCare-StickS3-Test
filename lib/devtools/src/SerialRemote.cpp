@@ -10,7 +10,7 @@ bool SerialRemote::poll(AppEvent& out) {
         char command = (char)serial_.read();
 
         switch (command) {
-            // Giả lập nút: xử lý y như nút thật
+            // Simulated buttons: handled exactly like real buttons
             case 'n':
                 out = AppEvent::BtnAClick;
                 return true;
@@ -27,7 +27,7 @@ bool SerialRemote::poll(AppEvent& out) {
                 out = AppEvent::BtnBHold;
                 return true;
 
-            // Mirror liên tục
+            // Continuous mirroring
             case 'M':
                 mirror_.setMirrorEnabled(true);
                 serial_.println("Mirror: ON");
@@ -38,12 +38,12 @@ bool SerialRemote::poll(AppEvent& out) {
                 serial_.println("Mirror: OFF");
                 break;
 
-            // Chụp frame kế tiếp
+            // Capture the next frame
             case 's':
                 mirror_.requestCapture();
                 break;
 
-            // Bật/tắt tự chụp khi chuyển trang
+            // Toggle auto-capture on page change
             case 'a':
                 serial_.printf(
                     "Auto capture: %s\n",
@@ -51,7 +51,7 @@ bool SerialRemote::poll(AppEvent& out) {
                 );
                 break;
 
-            // Dải màu kiểm tra RGB565
+            // RGB565 test color bars
             case 't':
                 mirror_.requestCapture();
 
@@ -61,7 +61,7 @@ bool SerialRemote::poll(AppEvent& out) {
                 break;
 
             default:
-                // Giả lập chỉ số cho bộ cảnh báo
+                // Simulated vitals for the alert engine
                 if (command >= '0' && command <= '9' && simulationHandler_ != nullptr) {
                     simulationHandler_(command);
                 }

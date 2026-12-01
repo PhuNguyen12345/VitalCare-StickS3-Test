@@ -7,36 +7,36 @@
 #include "domain/HealthReading.h"
 
 // ======================================================
-// Điểm cảnh báo sớm dựa trên NEWS2 (3 chỉ số)
-// Nguồn ngưỡng: Royal College of Physicians, National Early Warning Score (NEWS) 2, 2017.
-// Thiết bị chỉ đo mạch, SpO2 và nhiệt độ (thiếu nhịp thở, huyết áp, ý thức, oxy hỗ trợ),
-// nên điểm tối đa là 9 và luôn <= NEWS2 thật. Không gọi đây là điểm NEWS2.
-// Chi tiết: docs/PLAN_POWER_AND_MODES.md, mục 7
+// Early warning score based on NEWS2 (3 vital signs)
+// Threshold source: Royal College of Physicians, National Early Warning Score (NEWS) 2, 2017.
+// The device only measures pulse, SpO2 and temperature (no respiration rate, blood pressure, consciousness, supplemental oxygen),
+// so the maximum score is 9 and always <= the real NEWS2. Do not call this a NEWS2 score.
+// Details: docs/PLAN_POWER_AND_MODES.md, section 7
 // ======================================================
 
 namespace EarlyWarningThresholds {
 
-// Một chỉ số đạt điểm này là "red score": cảnh báo khẩn
+// A single parameter reaching this score is a "red score": urgent alert
 constexpr int8_t RED_SCORE = 3;
 
-// Tổng điểm từ mức này trở lên là CRITICAL (ngưỡng then chốt của NEWS2)
+// A total score at or above this level is CRITICAL (key NEWS2 threshold)
 constexpr uint8_t CRITICAL_TOTAL = 5;
 
-// Giá trị cực đoan: báo ngay, không chờ xác nhận
+// Extreme values: alert immediately, no confirmation delay
 constexpr uint8_t EXTREME_SPO2 = 85;          // SpO2 <= 85 %
-constexpr uint16_t EXTREME_LOW_HEART_RATE = 35;   // mạch < 35
-constexpr uint16_t EXTREME_HIGH_HEART_RATE = 160; // mạch > 160
+constexpr uint16_t EXTREME_LOW_HEART_RATE = 35;   // pulse < 35
+constexpr uint16_t EXTREME_HIGH_HEART_RATE = 160; // pulse > 160
 
 }  // namespace EarlyWarningThresholds
 
-// Chỉ số không có số hợp lệ thì không tính điểm
+// Parameters without a valid value are not scored
 constexpr int8_t SCORE_NOT_AVAILABLE = -1;
 
 enum class AlertLevel : uint8_t {
-    None,      // Không có chỉ số nào để đánh giá
-    Normal,    // Tổng 0
-    Warning,   // Tổng 1–4, không có red score
-    Critical   // Có red score hoặc tổng >= 5
+    None,      // No parameter available to evaluate
+    Normal,    // Total 0
+    Warning,   // Total 1–4, no red score
+    Critical   // Red score or total >= 5
 };
 
 inline const char* alertLevelName(AlertLevel level) {
@@ -57,7 +57,7 @@ inline const char* alertLevelName(AlertLevel level) {
     return "unknown";
 }
 
-// Các chỉ số đưa vào tính điểm, kèm cờ có số hợp lệ hay không
+// Parameters used for scoring, each with a valid-value flag
 struct VitalSigns {
     bool heartRateValid = false;
     uint16_t heartRate = 0;
@@ -70,8 +70,8 @@ struct VitalSigns {
     bool temperatureCalibrated = false;
 };
 
-// Mạch và SpO2 theo cùng quy tắc với màn hình, gói live và CSV (evaluateBioSample).
-// Nhiệt độ chỉ dùng khi đã cân bằng: số tạm thời có thể lệch ±0.7 °C
+// Pulse and SpO2 follow the same rule as the screen, live packet and CSV (evaluateBioSample).
+// Temperature is only used at equilibrium: provisional values may be off by ±0.7 °C
 inline VitalSigns vitalSignsFrom(const HealthReading& reading, const BodyTemperature& body) {
     VitalSigns vitals;
     BioSampleQuality quality = evaluateBioSample(reading);
@@ -96,7 +96,7 @@ inline VitalSigns vitalSignsFrom(const HealthReading& reading, const BodyTempera
 }
 
 // ======================================================
-// Điểm từng chỉ số (bảng NEWS2)
+// Per-parameter score (NEWS2 table)
 // ======================================================
 
 inline int8_t heartRateScore(uint16_t heartRate) {
@@ -140,7 +140,7 @@ inline int8_t spo2Score(uint8_t spo2) {
     return 0;
 }
 
-// NEWS2 dùng nhiệt độ làm tròn 0.1 °C
+// NEWS2 uses temperature rounded to 0.1 °C
 inline int8_t temperatureScore(float bodyC) {
     const int32_t tenths = (int32_t)lroundf(bodyC * 10.0f);
 
@@ -164,7 +164,7 @@ inline int8_t temperatureScore(float bodyC) {
 }
 
 // ======================================================
-// Tổng điểm và mức cảnh báo
+// Total score and alert level
 // ======================================================
 
 struct EarlyWarningScore {
@@ -173,13 +173,13 @@ struct EarlyWarningScore {
     int8_t temperature = SCORE_NOT_AVAILABLE;
 
     uint8_t total = 0;
-    bool redScore = false;  // Có một chỉ số đạt 3 điểm
+    bool redScore = false;  // One parameter scores 3 points
     AlertLevel level = AlertLevel::None;
 
-    // CRITICAL vẫn đúng khi bỏ nhiệt độ ra (do mạch hoặc SpO2)
+    // Still CRITICAL with temperature excluded (caused by pulse or SpO2)
     bool criticalWithoutTemperature = false;
 
-    // Có giá trị cực đoan: báo ngay, không chờ xác nhận
+    // Has an extreme value: alert immediately, no confirmation delay
     bool extreme = false;
 };
 

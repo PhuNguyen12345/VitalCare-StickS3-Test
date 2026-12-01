@@ -9,16 +9,16 @@
 #include "SerialMirror.h"
 #include "ports/IInputSource.h"
 
-// Lệnh một ký tự từ Serial (simulator / canvas_capture.py):
-//   n / c = click A / B        N / C = giữ A / B
-//   M / m = bật / tắt mirror   s = chụp   a = tự chụp khi đổi trang
-//   t = dải màu kiểm tra
-//   0 = tắt giả lập chỉ số   1..8 = tình huống giả lập cho bộ cảnh báo (VitalsPresets.h)
+// Single-character commands from Serial (simulator / canvas_capture.py):
+//   n / c = click A / B        N / C = hold A / B
+//   M / m = mirror on / off    s = capture   a = auto-capture on page change
+//   t = test color bars
+//   0 = stop vitals simulation   1..8 = simulated scenarios for the alert engine (VitalsPresets.h)
 class SerialRemote : public IInputSource {
 public:
     using ActionFn = void (*)();
 
-    // key = phím '0'..'9' nhận được
+    // key = received key '0'..'9'
     using SimulationFn = void (*)(char key);
 
     SerialRemote(Stream& serial, SerialMirror& mirror);

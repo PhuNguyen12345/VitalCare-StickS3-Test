@@ -56,14 +56,14 @@ void LogService::addSample(const HealthReading& reading) {
 void LogService::writeRecord(uint32_t nowMs, const BodyTemperature& body, uint32_t epochUtc, bool timeReliable) {
     LogRecord record;
 
-    // Chưa có giờ thì dùng thời gian chạy (giây) và đánh dấu TIME_INVALID
+    // No clock time yet: use uptime (seconds) and set TIME_INVALID
     record.epoch = epochUtc != 0 ? epochUtc : nowMs / 1000;
 
     if (!timeReliable) {
         record.flags |= LogFlags::TIME_INVALID;
     }
 
-    // Nhiệt độ da: trung bình cửa sổ; nhiệt độ cơ thể: ước tính lúc ghi
+    // Skin temperature: window average; body temperature: estimate at write time
     if (temperatureCount_ > 0) {
         record.temperatureX100 = (int16_t)lroundf(temperatureSum_ / temperatureCount_ * 100.0f);
     }

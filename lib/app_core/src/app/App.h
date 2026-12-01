@@ -17,7 +17,7 @@ class App {
 public:
     using LogFn = void (*)(const char* message);
 
-    // Service có thể là nullptr (dùng khi test)
+    // Services may be nullptr (used in tests)
     App(
         TimeService* timeService = nullptr,
         MeasurementService* measurementService = nullptr,
@@ -28,14 +28,14 @@ public:
 
     void setLogger(LogFn logger) { logger_ = logger; }
 
-    // Cảnh báo tại chỗ (có thể không gắn). alarm có thể là nullptr: chỉ báo trên màn hình
+    // On-device alerts (optional). alarm may be nullptr: on-screen alerts only
     void setAlerts(AlertService* alerts, IAlarmOutput* alarm) {
         alerts_ = alerts;
         alarm_ = alarm;
     }
 
-    // Giả lập chỉ số cho bộ cảnh báo (kiểm thử, demo). Chỉ ảnh hưởng AlertService:
-    // màn hình đo, gói live và CSV vẫn dùng số đo thật
+    // Simulated vitals for the alert engine (testing, demo). Only affects AlertService:
+    // measurement screens, live packets and CSV still use real readings
     void simulateVitals(const VitalSigns& vitals, const char* name);
     void stopVitalsSimulation();
     bool vitalsSimulated() const { return simulating_; }
@@ -51,7 +51,7 @@ public:
 
     ScreenPage page() const { return state_.page; }
 
-    // Trả về true một lần sau mỗi lần cần vẽ lại ngay (vd: đổi trang)
+    // Returns true once after each immediate redraw request (e.g. page change)
     bool consumeRedrawRequest();
 
     AppViewModel viewModel() const;

@@ -4,18 +4,18 @@
 
 #include "ports/IAlarmOutput.h"
 
-// Còi báo động bằng loa có sẵn của M5StickS3 (codec ES8311 + ampli, I2S G14/G15/G17/G18).
-// M5.Speaker phát âm trong task riêng nên không chặn vòng loop.
-// Chỉ bật loa khi đang báo động để không tốn pin cho ampli lúc rảnh
+// Alarm using the M5StickS3 built-in speaker (ES8311 codec + amplifier, I2S G14/G15/G17/G18).
+// M5.Speaker plays in its own task so it does not block the loop.
+// The speaker is only enabled while alarming, to save battery on the amplifier when idle
 class StickS3Alarm : public IAlarmOutput {
 public:
-    // volume: 0..255. M5Stack khuyến cáo dưới 75% khi chạy pin, quá mức có thể làm thiết bị tự khởi động lại
+    // volume: 0..255. M5Stack recommends below 75% on battery; too loud may cause the device to reboot
     StickS3Alarm(uint8_t batteryVolume, uint8_t usbVolume);
 
     void setPattern(AlarmPattern pattern) override;
     void update(uint32_t nowMs) override;
 
-    // Gọi khi đọc trạng thái sạc: cắm USB thì được to hơn
+    // Called when reading the charging state: louder is allowed on USB power
     void setOnUsbPower(bool onUsb);
 
 private:

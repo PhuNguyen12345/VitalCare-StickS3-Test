@@ -7,16 +7,16 @@
 #include "domain/MeasurementLog.h"
 #include "ports/ILogRepository.h"
 
-// Lấy mẫu mỗi sampleIntervalMs, mỗi windowMs ghi một bản ghi trung bình
+// Samples every sampleIntervalMs, writes one averaged record every windowMs
 class LogService {
 public:
     LogService(ILogRepository& repository, uint32_t sampleIntervalMs, uint32_t windowMs);
 
     void begin(uint32_t nowMs);
 
-    // body: nhiệt độ cơ thể ước tính tại thời điểm update.
-    // epochUtc = 0 nếu chưa đọc được giờ; timeReliable = giờ đã được chỉnh.
-    // alertActive: thiết bị đang báo động CRITICAL (bật cờ ALERT cho bản ghi của cửa sổ này)
+    // body: estimated body temperature at update time.
+    // epochUtc = 0 if the time could not be read; timeReliable = time has been set.
+    // alertActive: device is in a CRITICAL alarm (sets the ALERT flag on this window's record)
     void update(
         uint32_t nowMs,
         const HealthReading& reading,
@@ -44,7 +44,7 @@ private:
     float temperatureSum_ = 0;
     uint16_t temperatureCount_ = 0;
 
-    // Nhịp tim và SpO2 lấy trung bình riêng (xem evaluateBioSample)
+    // Heart rate and SpO2 are averaged separately (see evaluateBioSample)
     uint32_t heartRateSum_ = 0;
     uint32_t confidenceSum_ = 0;
     uint16_t heartRateCount_ = 0;
@@ -52,6 +52,6 @@ private:
     uint32_t spo2Sum_ = 0;
     uint16_t spo2Count_ = 0;
 
-    // Có lúc nào trong cửa sổ đang báo động CRITICAL
+    // Whether a CRITICAL alarm was active at any point in the window
     bool alertInWindow_ = false;
 };

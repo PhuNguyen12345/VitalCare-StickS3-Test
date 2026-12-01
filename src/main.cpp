@@ -34,7 +34,7 @@
 #endif
 
 // ======================================================
-// Phần cứng
+// Hardware
 // ======================================================
 
 StickS3Board board;
@@ -92,7 +92,7 @@ StickS3Alarm alarmOutput(
 );
 
 // ======================================================
-// Ứng dụng
+// Application
 // ======================================================
 
 MeasurementService measurementService;
@@ -104,7 +104,7 @@ TimeService timeService(
     AppConfig::DEFAULT_TZ_MINUTES
 );
 
-// Độ lệch nhiệt độ đã hiệu chuẩn lưu trong NVS
+// Calibrated temperature offset stored in NVS
 BodyTemperatureEstimator bodyTemperature(&configRepository);
 
 LogService logService(
@@ -122,7 +122,7 @@ SyncService syncService(
     AppConfig::BLE_SYNC_ACK_TIMEOUT
 );
 
-// Cảnh báo tại chỗ theo ngưỡng NEWS2 (docs/PLAN_POWER_AND_MODES.md, mục 7)
+// On-device alerts using NEWS2 thresholds (docs/PLAN_POWER_AND_MODES.md, section 7)
 AlertService alertService;
 
 App app(
@@ -143,7 +143,7 @@ void logLine(const char* message) {
 }
 
 // ======================================================
-// Công cụ phát triển (mirror, lệnh Serial, @DATA)
+// Development tools (mirror, Serial commands, @DATA)
 // ======================================================
 
 #if VC_ENABLE_DEVTOOLS
@@ -172,7 +172,7 @@ void setup() {
     ui.setFrameListener(&mirror);
     remote.setTestPatternHandler([]() { ui.showTestPattern(); });
 
-    // Phím '0': tắt giả lập; '1'..'8': tình huống trong VitalsPresets.h
+    // Key '0': stop simulation; '1'..'8': scenarios in VitalsPresets.h
     remote.setSimulationHandler([](char key) {
         if (key == '0') {
             app.stopVitalsSimulation();
@@ -205,15 +205,15 @@ void setup() {
     app.setBattery(board.batteryLevel(), board.isCharging());
     alarmOutput.setOnUsbPower(board.isCharging());
 
-    // Khởi tạo SEN-15219 trước, rồi MAX30205
+    // Initialize the SEN-15219 first, then the MAX30205
     measurementService.addSource(senSensor, AppConfig::BIO_INTERVAL);
     measurementService.addSource(maxSensor, AppConfig::TEMPERATURE_INTERVAL);
 
     app.begin(millis());
 
-    // Chẩn đoán phần cứng: dây và nguồn của cụm cảm biến trên Hat2.
-    // Chạy sau khi khởi tạo cảm biến: MAX32664 (SEN-15219) chỉ trả lời I2C
-    // sau khi được đưa vào chế độ ứng dụng qua chân RST/MFIO
+    // Hardware diagnostics: wiring and power of the sensor cluster on Hat2.
+    // Runs after sensor initialization: the MAX32664 (SEN-15219) only responds on I2C
+    // once it has been put into application mode via the RST/MFIO pins
     const uint8_t hatAddresses[] = {BoardPins::MAX_ADDRESS, BoardPins::SEN_ADDRESS};
 
     i2cBus.check(
@@ -224,7 +224,7 @@ void setup() {
         sizeof(hatAddresses)
     );
 
-    // Mặc định hiển thị đồng hồ
+    // Show the clock by default
     app.consumeRedrawRequest();
     ui.render(app.viewModel());
 
@@ -244,7 +244,7 @@ void setup() {
 void loop() {
     board.update();
 
-    // Nút thật và lệnh từ simulator đều thành AppEvent
+    // Physical buttons and simulator commands both become AppEvents
     AppEvent event;
 
     while (board.poll(event)) {
@@ -269,7 +269,7 @@ void loop() {
 
     app.update(now);
 
-    // Vẽ ngay khi đổi trang, còn lại theo chu kỳ
+    // Redraw immediately on page change, otherwise on the periodic cycle
     if (
         app.consumeRedrawRequest() ||
         now - lastDisplayUpdate >= AppConfig::DISPLAY_INTERVAL

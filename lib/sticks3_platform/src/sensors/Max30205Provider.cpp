@@ -14,7 +14,7 @@ bool Max30205Provider::read(HealthReading& out) {
 
     TwoWire& wire = bus_.wire();
 
-    // Thanh ghi nhiệt độ 0x00
+    // Temperature register 0x00
     wire.beginTransmission(address_);
     wire.write(0x00);
 

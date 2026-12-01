@@ -4,8 +4,8 @@
 
 #include "screens/Screen.h"
 
-// Màn hình báo động mức CRITICAL: thay cho trang hiện tại cho tới khi thoát báo động.
-// 3 dòng chỉ số, tô màu theo điểm từng chỉ số để biết chỉ số nào gây cảnh báo
+// CRITICAL alarm screen: replaces the current page until the alarm ends.
+// 3 parameter rows, colored by each parameter's score to show which one caused the alert
 class AlertScreen : public Screen {
 public:
     const char* name() const override { return "alert"; }
@@ -16,13 +16,13 @@ public:
         canvas.fillSprite(Theme::BACKGROUND);
         drawTitle(canvas, alert, model.vitalsSimulated);
 
-        // Đúng chỉ số AlertService đã đánh giá (kể cả khi giả lập qua Serial).
-        // Số hiện tại nếu có; mất tín hiệu thì hiện số lúc báo động (màu xám)
+        // Exactly the parameters AlertService evaluated (including when simulated over Serial).
+        // Current value if available; on signal loss show the value at alarm time (gray)
         const VitalSigns& current = alert.vitals;
         const VitalSigns& last = alert.alarmVitals;
         char text[20];
 
-        // Mạch
+        // Pulse
         if (current.heartRateValid) {
             snprintf(text, sizeof(text), "%u bpm", current.heartRate);
             drawRow(canvas, ROW_HEART_RATE_Y, "HR", text, scoreColor(alert.score.heartRate));
@@ -44,7 +44,7 @@ public:
             drawRow(canvas, ROW_SPO2_Y, "SpO2", "--", TFT_DARKGREY);
         }
 
-        // Nhiệt độ cơ thể ước tính (chỉ số đã cân bằng)
+        // Estimated body temperature (equilibrium values only)
         if (current.temperatureValid) {
             snprintf(text, sizeof(text), "~%.1f C", current.bodyC);
             drawRow(canvas, ROW_TEMPERATURE_Y, "Temp", text, scoreColor(alert.score.temperature));
@@ -68,13 +68,13 @@ private:
     static constexpr int32_t ROW_TEMPERATURE_Y = 74;
     static constexpr int32_t NOTE_Y = 98;
 
-    // Đỏ khi còi kêu, đỏ sẫm khi đang tạm dừng còi
+    // Red while sounding, dark red while silenced
     static void drawTitle(M5Canvas& canvas, const AlertStatus& alert, bool simulated) {
         const uint16_t background = alert.silenced ? 0x7800 : TFT_RED;
 
         canvas.fillRect(0, 0, canvas.width(), TITLE_HEIGHT, background);
 
-        // Giả lập qua Serial: ghi rõ để không nhầm với báo động thật khi demo
+        // Simulated over Serial: labeled clearly so it is not mistaken for a real alarm during demos
         char title[24];
         snprintf(title, sizeof(title), simulated ? "SIM  EWS %u" : "CRITICAL  EWS %u", alert.alarmScore.total);
 
@@ -96,7 +96,7 @@ private:
         canvas.drawString(value, VALUE_X, y);
     }
 
-    // Ghi chú quan trọng nhất: mất tín hiệu, rồi tới nhiệt độ chưa hiệu chuẩn
+    // Most important note first: signal lost, then uncalibrated temperature
     static void drawNote(M5Canvas& canvas, const AlertStatus& alert) {
         const char* note = nullptr;
 
@@ -129,7 +129,7 @@ private:
         drawFooter(canvas, text);
     }
 
-    // Màu theo điểm NEWS2 của chỉ số
+    // Color by the parameter's NEWS2 score
     static uint16_t scoreColor(int8_t score) {
         if (score >= 3) {
             return TFT_RED;

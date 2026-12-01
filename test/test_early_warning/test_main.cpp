@@ -3,7 +3,7 @@
 #include "domain/EarlyWarning.h"
 
 // ======================================================
-// Tiện ích
+// Helpers
 // ======================================================
 
 static VitalSigns vitals(int heartRate, int spo2, float bodyC, bool calibrated = true) {
@@ -52,7 +52,7 @@ void setUp() {}
 void tearDown() {}
 
 // ======================================================
-// Bảng điểm NEWS2: kiểm tra đúng các mốc biên
+// NEWS2 score table: check the exact boundary values
 // ======================================================
 
 void test_heart_rate_score_boundaries() {
@@ -80,7 +80,7 @@ void test_spo2_scale1_boundaries() {
 
 void test_temperature_score_boundaries_rounded_to_tenth() {
     TEST_ASSERT_EQUAL_INT8(3, temperatureScore(35.0f));
-    TEST_ASSERT_EQUAL_INT8(3, temperatureScore(35.04f));  // làm tròn 35.0
+    TEST_ASSERT_EQUAL_INT8(3, temperatureScore(35.04f));  // rounds to 35.0
     TEST_ASSERT_EQUAL_INT8(1, temperatureScore(35.1f));
     TEST_ASSERT_EQUAL_INT8(1, temperatureScore(36.0f));
     TEST_ASSERT_EQUAL_INT8(0, temperatureScore(36.1f));
@@ -92,7 +92,7 @@ void test_temperature_score_boundaries_rounded_to_tenth() {
 }
 
 // ======================================================
-// Tổng điểm và mức
+// Total score and level
 // ======================================================
 
 void test_no_vitals_is_none() {
@@ -111,7 +111,7 @@ void test_all_normal() {
     TEST_ASSERT_EQUAL_UINT8(0, score.total);
 }
 
-// Không đặt ngón tay: vẫn đánh giá nhiệt độ
+// No finger: temperature is still evaluated
 void test_temperature_only_is_scored() {
     EarlyWarningScore score = scoreEarlyWarning(vitals(-1, -1, 38.5f));
 
@@ -120,7 +120,7 @@ void test_temperature_only_is_scored() {
     TEST_ASSERT_EQUAL_INT8(SCORE_NOT_AVAILABLE, score.heartRate);
 }
 
-// Theo NEWS2, sốt đơn thuần tối đa 2 điểm: chỉ WARNING
+// Per NEWS2, fever alone scores at most 2 points: WARNING only
 void test_high_fever_alone_is_warning() {
     EarlyWarningScore score = scoreEarlyWarning(vitals(-1, -1, 39.8f));
 
@@ -137,7 +137,7 @@ void test_single_red_score_is_critical() {
     TEST_ASSERT_FALSE(score.extreme);
 }
 
-// 2 + 1 + 2 = 5, không có red score
+// 2 + 1 + 2 = 5, no red score
 void test_total_five_is_critical() {
     EarlyWarningScore score = scoreEarlyWarning(vitals(120, 95, 39.5f));
 
@@ -145,7 +145,7 @@ void test_total_five_is_critical() {
     TEST_ASSERT_FALSE(score.redScore);
     TEST_ASSERT_EQUAL(AlertLevel::Critical, score.level);
 
-    // Bỏ nhiệt độ ra thì chỉ còn 3 điểm: CRITICAL này do nhiệt độ
+    // Without temperature only 3 points remain: this CRITICAL is due to temperature
     TEST_ASSERT_FALSE(score.criticalWithoutTemperature);
 }
 
@@ -166,21 +166,21 @@ void test_extreme_values() {
 }
 
 // ======================================================
-// Lấy chỉ số từ số đo: cùng quy tắc với màn hình / live / CSV
+// Vitals from readings: same rule as the screen / live / CSV
 // ======================================================
 
 void test_vitals_use_sample_quality_rule() {
-    // Độ tin cậy thấp: không tính mạch, SpO2
+    // Low confidence: pulse and SpO2 not scored
     VitalSigns low = vitalSignsFrom(fingerReading(140, 88, 30), BodyTemperature());
     TEST_ASSERT_FALSE(low.heartRateValid);
     TEST_ASSERT_FALSE(low.spo2Valid);
 
-    // SpO2 = 0 (thuật toán chưa tính xong): chỉ có mạch
+    // SpO2 = 0 (algorithm not done yet): pulse only
     VitalSigns noSpo2 = vitalSignsFrom(fingerReading(80, 0, 90), BodyTemperature());
     TEST_ASSERT_TRUE(noSpo2.heartRateValid);
     TEST_ASSERT_FALSE(noSpo2.spo2Valid);
 
-    // Không có ngón tay
+    // No finger
     HealthReading noFinger = fingerReading(80, 98, 90);
     noFinger.fingerStatus = 1;
     TEST_ASSERT_FALSE(vitalSignsFrom(noFinger, BodyTemperature()).heartRateValid);

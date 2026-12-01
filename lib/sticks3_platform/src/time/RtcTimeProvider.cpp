@@ -2,11 +2,11 @@
 
 namespace {
 
-// Thanh ghi 0x02..0x08: giây, phút, giờ, ngày, thứ, tháng, năm (BCD)
+// Registers 0x02..0x08: seconds, minutes, hours, day, weekday, month, year (BCD)
 constexpr uint8_t TIME_REGISTER = 0x02;
 constexpr uint8_t TIME_REGISTER_COUNT = 7;
 
-// Bit 7 thanh ghi giây: RTC từng mất nguồn, giờ không còn đúng
+// Bit 7 of the seconds register: the RTC lost power, the time is no longer valid
 constexpr uint8_t VOLTAGE_LOW_BIT = 0x80;
 
 uint8_t bcdToDecimal(uint8_t value) {
@@ -49,7 +49,7 @@ bool RtcTimeProvider::read(TimeInfo& out) {
     out.minute = bcdToDecimal(wire.read() & 0x7F);
     out.hour = bcdToDecimal(wire.read() & 0x3F);
     out.day = bcdToDecimal(wire.read() & 0x3F);
-    wire.read();  // Thứ trong tuần: tính lại từ ngày khi cần
+    wire.read();  // Weekday: recomputed from the date when needed
     out.month = bcdToDecimal(wire.read() & 0x1F);
     out.year = 2000 + bcdToDecimal(wire.read());
 
@@ -68,7 +68,7 @@ bool RtcTimeProvider::write(const TimeInfo& time) {
 
     wire.beginTransmission(address_);
     wire.write(TIME_REGISTER);
-    wire.write(decimalToBcd(time.second));  // Ghi giây cũng xóa bit VL
+    wire.write(decimalToBcd(time.second));  // Writing the seconds also clears the VL bit
     wire.write(decimalToBcd(time.minute));
     wire.write(decimalToBcd(time.hour));
     wire.write(decimalToBcd(time.day));

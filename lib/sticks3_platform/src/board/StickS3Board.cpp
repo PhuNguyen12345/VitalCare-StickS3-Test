@@ -17,12 +17,12 @@ void StickS3Board::begin(
     M5.Display.setRotation(rotation);
     M5.Display.setBrightness(brightness);
 
-    // Bật nguồn 5V cho RTC qua cổng Grove
+    // Enable 5V power for the RTC on the Grove port
     M5.Power.setExtOutput(true);
     delay(500);
 
-    // wasClicked() chỉ kích hoạt khi nhả nút trước ngưỡng giữ,
-    // nên click và hold không bao giờ cùng xảy ra
+    // wasClicked() only fires when the button is released before the hold threshold,
+    // so click and hold never happen together
     M5.BtnA.setHoldThresh(holdThresholdMs);
     M5.BtnB.setHoldThresh(holdThresholdMs);
 }
@@ -93,8 +93,8 @@ const char* StickS3Board::resetReason() {
             break;
     }
 
-    // esp_reset_reason() không phân loại được reset do cổng USB Serial
-    // (máy tính mở cổng: simulator, Serial Monitor, esptool)
+    // esp_reset_reason() cannot identify resets caused by the USB Serial port
+    // (the computer opening the port: simulator, Serial Monitor, esptool)
     if (rtc_get_reset_reason(0) == USB_UART_CHIP_RESET) {
         return "usb serial port opened";
     }

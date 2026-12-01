@@ -4,7 +4,7 @@
 
 #include "ports/ILogRepository.h"
 
-// Mỗi segment là một file CSV /log/NNNNN.csv
+// Each segment is a CSV file /log/NNNNN.csv
 class LittleFsLogRepository : public ILogRepository {
 public:
     LittleFsLogRepository(uint32_t segmentMaxBytes, uint32_t reserveBytes);
@@ -34,7 +34,7 @@ private:
     uint16_t activeId_ = 1;
     uint32_t activeSize_ = 0;
 
-    // Giữ file đang đọc để không mở lại cho từng chunk khi đồng bộ
+    // Keep the file being read open so it is not reopened for every chunk during sync
     File readFile_;
     uint16_t readId_ = 0;
 

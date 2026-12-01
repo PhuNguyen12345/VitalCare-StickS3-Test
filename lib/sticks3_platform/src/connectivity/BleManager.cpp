@@ -1,7 +1,7 @@
 #include "connectivity/BleManager.h"
 
 // ======================================================
-// Callback (chạy trong task của NimBLE, không phải loop)
+// Callbacks (run in the NimBLE task, not in loop)
 // ======================================================
 
 class BleManager::ServerCallbacks : public NimBLEServerCallbacks {
@@ -15,8 +15,8 @@ public:
     void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int reason) override {
         owner_.mtu_ = DEFAULT_MTU;
 
-        // Mã lý do: 0x208 = mất sóng (timeout), 0x213 = phía điện thoại chủ động ngắt,
-        // 0x216 = thiết bị tự ngắt
+        // Reason codes: 0x208 = link lost (timeout), 0x213 = phone disconnected,
+        // 0x216 = device disconnected
         Serial.printf("BLE: disconnect reason 0x%03X\n", reason);
     }
 
@@ -56,7 +56,7 @@ BleManager::BleManager(const char* namePrefix, const Uuids& uuids, uint16_t pref
 bool BleManager::begin() {
     controlQueue_ = xQueueCreate(CONTROL_QUEUE_LENGTH, sizeof(ControlMessage));
 
-    // Tên theo 2 byte cuối địa chỉ MAC để phân biệt nhiều thiết bị
+    // Name uses the last 2 bytes of the MAC address to tell devices apart
     uint64_t mac = ESP.getEfuseMac();
     snprintf(
         deviceName_,
@@ -101,8 +101,8 @@ bool BleManager::begin() {
         NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY
     );
 
-    // UUID 128-bit trong gói quảng bá, tên trong scan response.
-    // Service tự khởi động khi bắt đầu quảng bá.
+    // 128-bit UUID in the advertising packet, name in the scan response.
+    // The service starts automatically when advertising begins.
     NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
     advertising->addServiceUUID(uuids_.service);
     advertising->enableScanResponse(true);

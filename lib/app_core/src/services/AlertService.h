@@ -5,35 +5,35 @@
 #include "domain/EarlyWarning.h"
 
 // ======================================================
-// Thời gian của bộ lọc cảnh báo (docs/PLAN_POWER_AND_MODES.md, mục 7)
+// Alert filter timing (docs/PLAN_POWER_AND_MODES.md, section 7)
 // ======================================================
 
 namespace AlertTiming {
 
-// CRITICAL phải kéo dài liên tục bao lâu mới báo động (lọc nhiễu, cổ tay lỏng)
+// How long CRITICAL must persist before alarming (filters noise, loose wrist fit)
 constexpr uint32_t CONFIRM_MS = 8000;
 
-// CRITICAL chỉ do nhiệt độ mà độ lệch chưa hiệu chuẩn: chờ lâu hơn
+// CRITICAL caused only by temperature with an uncalibrated offset: wait longer
 constexpr uint32_t UNCALIBRATED_TEMPERATURE_CONFIRM_MS = 300000;
 
-// Số đo hợp lệ không còn CRITICAL trong bao lâu thì thoát báo động
+// How long valid non-CRITICAL readings must last before exiting the alarm
 constexpr uint32_t CLEAR_MS = 15000;
 
-// Giữ nút: tạm dừng còi bao lâu
+// Button hold: how long to silence the alarm
 constexpr uint32_t SILENCE_MS = 120000;
 
 }  // namespace AlertTiming
 
-// Trạng thái cảnh báo cho màn hình, còi, gói live và CSV
+// Alert state for the screen, alarm, live packet and CSV
 struct AlertStatus {
-    // Mức đã lọc. Đang chờ xác nhận CRITICAL thì hiển thị WARNING
+    // Filtered level. While CRITICAL awaits confirmation, WARNING is shown
     AlertLevel level = AlertLevel::None;
 
-    // Chỉ số đầu vào và điểm của lần update gần nhất (chưa lọc)
+    // Input parameters and score of the latest update (unfiltered)
     VitalSigns vitals;
     EarlyWarningScore score;
 
-    // Điểm và chỉ số của lần gần nhất số đo ở mức CRITICAL (để hiển thị khi mất tín hiệu)
+    // Score and parameters of the latest CRITICAL reading (shown when the signal is lost)
     EarlyWarningScore alarmScore;
     VitalSigns alarmVitals;
 
@@ -41,17 +41,17 @@ struct AlertStatus {
     bool silenced = false;
     uint32_t silenceRemainingMs = 0;
 
-    // Đang CRITICAL nhưng không còn số đo của chỉ số gây cảnh báo: cần đo lại
+    // CRITICAL but no current reading of the causing parameter: re-measurement needed
     bool signalLost = false;
 
-    // Nhiệt độ góp phần gây cảnh báo nhưng độ lệch chưa hiệu chuẩn
+    // Temperature contributes to the alert but the offset is not calibrated
     bool temperatureUncalibrated = false;
 
     bool critical() const { return level == AlertLevel::Critical; }
 };
 
-// Lọc điểm cảnh báo theo thời gian, quản lý tạm tắt còi.
-// Logic thuần, không phụ thuộc phần cứng: còi do IAlarmOutput đảm nhận
+// Filters the alert score over time and manages alarm silencing.
+// Pure logic, hardware independent: the sounder is handled by IAlarmOutput
 class AlertService {
 public:
     using LogFn = void (*)(const char* message);
@@ -60,7 +60,7 @@ public:
 
     void update(uint32_t nowMs, const VitalSigns& vitals);
 
-    // Giữ nút: tạm dừng còi. Trả về true nếu đang có báo động để xác nhận
+    // Button hold: silence the alarm. Returns true if there was an active alarm to acknowledge
     bool acknowledge(uint32_t nowMs);
 
     const AlertStatus& status() const { return status_; }

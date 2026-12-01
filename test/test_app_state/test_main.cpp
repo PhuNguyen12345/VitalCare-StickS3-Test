@@ -31,7 +31,7 @@ void test_a_click_cycles_measurement_pages() {
     app.handleEvent(AppEvent::BtnAClick);
     assertPage(ScreenPage::SpO2, app);
 
-    // Sau SpO2 quay lại Temperature, không về Clock
+    // After SpO2, go back to Temperature, not Clock
     app.handleEvent(AppEvent::BtnAClick);
     assertPage(ScreenPage::Temperature, app);
 }
@@ -77,7 +77,7 @@ void test_battery_reading_reaches_view_model() {
     TEST_ASSERT_EQUAL_UINT8(87, app.viewModel().status.batteryLevel);
     TEST_ASSERT_TRUE(app.viewModel().status.charging);
 
-    // Lỗi đọc pin không được hiện thành 0%
+    // A battery read error must not be shown as 0%
     app.setBattery(DeviceStatus::BATTERY_UNKNOWN, false);
 
     TEST_ASSERT_EQUAL_UINT8(DeviceStatus::BATTERY_UNKNOWN, app.viewModel().status.batteryLevel);
@@ -85,7 +85,7 @@ void test_battery_reading_reaches_view_model() {
 }
 
 // ======================================================
-// Cảnh báo: App nối AlertService với còi và nút giữ A
+// Alerts: App connects AlertService to the alarm and the A-button hold
 // ======================================================
 
 class FakeAlarm : public IAlarmOutput {
@@ -127,7 +127,7 @@ void test_simulated_critical_sounds_and_hold_a_silences() {
     TEST_ASSERT_TRUE(app.viewModel().alert.silenced);
     TEST_ASSERT_EQUAL(AlarmPattern::None, alarm.pattern);
 
-    // Giữ nút A khi đang báo động không đổi trang
+    // Holding button A during an alarm does not change the page
     TEST_ASSERT_EQUAL(ScreenPage::Clock, app.page());
 }
 
@@ -141,7 +141,7 @@ void test_stop_simulation_uses_real_readings() {
     app.update(100);
     TEST_ASSERT_EQUAL(AlertLevel::Normal, app.viewModel().alert.level);
 
-    // Không có cảm biến trong test: số thật là "không có chỉ số"
+    // No sensors in tests: real readings are "no value"
     app.stopVitalsSimulation();
     app.update(200);
     TEST_ASSERT_FALSE(app.viewModel().vitalsSimulated);

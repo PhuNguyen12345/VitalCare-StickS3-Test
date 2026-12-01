@@ -8,7 +8,7 @@ using namespace BleProtocol;
 void setUp() {}
 void tearDown() {}
 
-// Các vector này cũng được kiểm tra trong tools/ble_client.py (self-test)
+// These vectors are also checked in tools/ble_client.py (self-test)
 
 void test_encode_live() {
     LiveSample sample;
@@ -40,7 +40,7 @@ void test_encode_live_invalid_temperature() {
     TEST_ASSERT_EQUAL_HEX8(0x00, out[4]);
     TEST_ASSERT_EQUAL_HEX8(0x80, out[5]);
 
-    // Nhiệt độ cơ thể mặc định cũng là "không hợp lệ"
+    // Default body temperature is also "invalid"
     TEST_ASSERT_EQUAL_HEX8(0x00, out[14]);
     TEST_ASSERT_EQUAL_HEX8(0x80, out[15]);
 }
@@ -125,7 +125,7 @@ void test_crc32_matches_zlib() {
     const char* text = "123456789";
     TEST_ASSERT_EQUAL_HEX32(0xCBF43926, crc32Update(0, (const uint8_t*)text, 9));
 
-    // Tính nối tiếp nhiều đoạn cho kết quả như tính một lần
+    // Computing incrementally over several chunks gives the same result as one pass
     uint32_t crc = crc32Update(0, (const uint8_t*)text, 4);
     crc = crc32Update(crc, (const uint8_t*)text + 4, 5);
     TEST_ASSERT_EQUAL_HEX32(0xCBF43926, crc);

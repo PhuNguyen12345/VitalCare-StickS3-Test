@@ -8,12 +8,12 @@
 
 #include "UiController.h"
 
-// Gửi canvas qua Serial: chụp một lần, tự chụp khi đổi trang,
-// hoặc mirror liên tục (chỉ gửi dải dòng thay đổi).
+// Sends the canvas over Serial: single capture, auto-capture on page change,
+// or continuous mirroring (only the changed row range is sent).
 //
-// Gói v2 (số nguyên little-endian):
+// v2 packet (little-endian integers):
 //   MAGIC(6) | version u8=2 | flags u8 | width u16 | height u16 | y u16 | rows u16
-//   | nameLen u8 | name | pixels RGB565 (width*rows*2, byte cao trước) | crc32 u32
+//   | nameLen u8 | name | pixels RGB565 (width*rows*2, high byte first) | crc32 u32
 class SerialMirror : public FrameListener {
 public:
     static constexpr uint8_t FLAG_CAPTURE = 0x01;
@@ -51,7 +51,7 @@ private:
     bool captureRequested_ = false;
     bool autoCapture_ = false;
 
-    // CRC từng dòng của frame gần nhất, để tìm dải dòng thay đổi
+    // Per-row CRC of the last frame, used to find the changed row range
     uint32_t rowCrc_[MAX_ROWS];
     bool cacheValid_ = false;
 

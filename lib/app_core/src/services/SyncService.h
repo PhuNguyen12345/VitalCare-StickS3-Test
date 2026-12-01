@@ -10,7 +10,7 @@
 #include "services/BodyTemperatureEstimator.h"
 #include "services/TimeService.h"
 
-// Gửi dữ liệu realtime, trạng thái, và đồng bộ batch các segment log về điện thoại
+// Sends realtime data, status, and batch-syncs log segments to the phone
 class SyncService {
 public:
     using LogFn = void (*)(const char* message);
@@ -26,7 +26,7 @@ public:
 
     void setLogger(LogFn logger) { logger_ = logger; }
 
-    // Nhiệt độ cơ thể cho gói live và lệnh hiệu chuẩn (có thể không gắn)
+    // Body temperature for the live packet and calibration commands (optional)
     void setTemperatureEstimator(BodyTemperatureEstimator* estimator) { temperature_ = estimator; }
 
     bool begin();
@@ -45,7 +45,7 @@ private:
         SendingDone
     };
 
-    // Số gói sync tối đa mỗi lần update, để không chặn vòng loop
+    // Maximum sync packets per update, to avoid blocking the loop
     static constexpr uint8_t MAX_PACKETS_PER_UPDATE = 4;
     static constexpr size_t PACKET_BUFFER_SIZE = 256;
 

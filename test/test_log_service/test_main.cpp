@@ -4,7 +4,7 @@
 
 #include "services/LogService.h"
 
-// Repository trong bộ nhớ, chỉ ghi lại các bản ghi
+// In-memory repository that only records the written records
 class FakeRepository : public ILogRepository {
 public:
     std::vector<LogRecord> records;
@@ -34,7 +34,7 @@ static HealthReading reading(float temperature, uint16_t hr, uint16_t spo2, uint
     return value;
 }
 
-// Nhiệt độ cơ thể đã ổn định và đã hiệu chuẩn: không thêm cờ nhiệt độ nào
+// Body temperature stable and calibrated: no temperature flags added
 static BodyTemperature stableBody(float bodyC = 36.37f, bool calibrated = true) {
     BodyTemperature body;
     body.state = BodyTemperatureState::Stable;
@@ -43,7 +43,7 @@ static BodyTemperature stableBody(float bodyC = 36.37f, bool calibrated = true) 
     return body;
 }
 
-// Chạy LogService từ 0 tới endMs, mỗi 100ms một lần update
+// Runs LogService from 0 to endMs, one update every 100ms
 template <typename ReadingFn>
 static void run(
     LogService& service,
@@ -76,7 +76,7 @@ void test_averages_valid_samples() {
     LogService service(repo, 1000, 10000);
     service.begin(0);
 
-    // Nửa đầu 36.00 / 70 bpm, nửa sau 37.00 / 90 bpm
+    // First half 36.00 / 70 bpm, second half 37.00 / 90 bpm
     run(service, 10000, [](uint32_t now) {
         return now <= 5000 ? reading(36.0f, 70, 96, 80, 3) : reading(37.0f, 90, 98, 100, 3);
     }, 1761550000, true);
@@ -117,7 +117,7 @@ void test_invalid_temperature_and_time() {
 
     const LogRecord& record = repo.records[0];
     TEST_ASSERT_EQUAL_UINT8(LogFlags::TEMP_INVALID | LogFlags::TIME_INVALID, record.flags);
-    TEST_ASSERT_EQUAL_UINT32(10, record.epoch);  // Thời gian chạy (giây)
+    TEST_ASSERT_EQUAL_UINT32(10, record.epoch);  // Uptime (seconds)
     TEST_ASSERT_EQUAL_UINT16(75, record.heartRate);
 }
 
@@ -132,13 +132,13 @@ void test_one_record_per_window() {
     TEST_ASSERT_EQUAL(6, service.recordsWritten());
 }
 
-// Lỗi SpO2 65% gặp trên thiết bị: mẫu spo2 = 0 bị tính vào trung bình
+// SpO2 65% bug seen on the device: samples with spo2 = 0 were included in the average
 void test_spo2_zero_samples_are_excluded() {
     FakeRepository repo;
     LogService service(repo, 1000, 10000);
     service.begin(0);
 
-    // 2/3 số mẫu spo2 = 98, 1/3 số mẫu spo2 = 0 (thuật toán chưa tính xong)
+    // 2/3 of samples spo2 = 98, 1/3 of samples spo2 = 0 (algorithm not done yet)
     run(service, 10000, [](uint32_t now) {
         return reading(33.9f, 62, (now / 1000) % 3 == 0 ? 0 : 98, 98, 3);
     }, 1761550000, true);
@@ -154,7 +154,7 @@ void test_low_confidence_samples_are_excluded() {
     LogService service(repo, 1000, 10000);
     service.begin(0);
 
-    // Nửa đầu độ tin cậy thấp (giá trị sai), nửa sau đạt ngưỡng
+    // First half low confidence (bad values), second half meets the threshold
     run(service, 10000, [](uint32_t now) {
         return now <= 5000 ? reading(33.9f, 140, 70, 20, 3) : reading(33.9f, 70, 97, 90, 3);
     }, 1761550000, true);
@@ -203,7 +203,7 @@ void test_measuring_body_temperature_is_empty() {
     run(service, 10000, [](uint32_t) { return reading(33.6f, 70, 97, 90, 3); }, 1761550000, true, body);
 
     const LogRecord& record = repo.records[0];
-    TEST_ASSERT_EQUAL_INT16(3360, record.temperatureX100);  // Da vẫn ghi
+    TEST_ASSERT_EQUAL_INT16(3360, record.temperatureX100);  // Skin is still logged
     TEST_ASSERT_EQUAL_INT16(0, record.bodyTemperatureX100);
     TEST_ASSERT_EQUAL_UINT8(LogFlags::TEMP_UNSTABLE, record.flags);
 }
@@ -242,7 +242,7 @@ void test_not_worn_sets_loose() {
     );
 }
 
-// Báo động CRITICAL dù chỉ một lúc trong cửa sổ 10 giây: bản ghi có cờ ALERT
+// A CRITICAL alarm at any moment in the 10-second window: the record has the ALERT flag
 void test_alert_flag_marks_window() {
     FakeRepository repo;
     LogService service(repo, 1000, 10000);

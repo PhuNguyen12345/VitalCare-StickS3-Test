@@ -9,7 +9,7 @@ enum class ScreenPage : uint8_t {
     SpO2
 };
 
-// Tên trang, dùng cho tên file ảnh chụp và dòng @DATA
+// Page name, used for screenshot file names and the @DATA line
 inline const char* screenPageName(ScreenPage page) {
     switch (page) {
         case ScreenPage::Clock:

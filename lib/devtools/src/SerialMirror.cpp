@@ -24,7 +24,7 @@ void buildCrcTable() {
     crcTableReady = true;
 }
 
-// CRC32 chuẩn (giống zlib.crc32 bên Python)
+// Standard CRC32 (same as zlib.crc32 in Python)
 uint32_t crc32Update(uint32_t crc, const uint8_t* data, size_t length) {
     crc = ~crc;
 
@@ -53,7 +53,7 @@ SerialMirror::SerialMirror(Print& out) : out_(out) {
 void SerialMirror::setMirrorEnabled(bool enabled) {
     mirrorEnabled_ = enabled;
 
-    // Bật lại mirror thì frame kế tiếp gửi đầy đủ
+    // When mirroring is re-enabled, the next frame is sent in full
     cacheValid_ = false;
 }
 
@@ -113,7 +113,7 @@ void SerialMirror::onFrame(const uint8_t* pixels, uint16_t width, uint16_t heigh
         );
     }
 
-    // Gửi lỗi thì frame kế tiếp gửi lại đầy đủ
+    // On a send error, the next frame is resent in full
     if (!sent) {
         cacheValid_ = false;
     }
@@ -171,7 +171,7 @@ bool SerialMirror::sendRows(
     return ok;
 }
 
-// Ghi đủ số byte, chia nhỏ để không tràn bộ đệm USB CDC
+// Write every byte, in small chunks so the USB CDC buffer does not overflow
 bool SerialMirror::writeAll(const uint8_t* data, size_t length, uint32_t deadline) {
     size_t sent = 0;
 

@@ -2,11 +2,11 @@
 
 #include "app/AppEvent.h"
 
-// Nguồn sự kiện đầu vào: nút thật, lệnh Serial từ simulator...
+// Input event source: physical buttons, Serial commands from the simulator...
 class IInputSource {
 public:
     virtual ~IInputSource() = default;
 
-    // Trả về true và ghi vào out nếu còn sự kiện chưa xử lý
+    // Returns true and writes to out if there is a pending event
     virtual bool poll(AppEvent& out) = 0;
 };

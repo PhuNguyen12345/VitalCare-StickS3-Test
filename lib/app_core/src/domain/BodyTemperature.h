@@ -6,50 +6,50 @@
 #include "domain/MeasurementLog.h"
 
 // ======================================================
-// Nhiệt độ cơ thể ước tính từ nhiệt độ da cổ tay (MAX30205)
-// Mốc tham chiếu: tương đương nhiệt độ đo ở miệng.
-// Số liệu hiệu chuẩn: docs/temperature_calibration.csv
+// Body temperature estimated from wrist skin temperature (MAX30205)
+// Reference: equivalent to oral temperature.
+// Calibration data: docs/temperature_calibration.csv
 // ======================================================
 
 namespace TemperatureThresholds {
 
-// Da thấp hơn mức này: coi như không đeo / cảm biến không áp trên da
+// Skin below this level: treated as not worn / sensor not in contact with skin
 constexpr float MIN_WORN_SKIN_C = 30.0f;
 
-// Lấy mẫu nhiệt độ da mỗi 10 giây
+// Sample skin temperature every 10 seconds
 constexpr uint32_t SAMPLE_INTERVAL_MS = 10000;
 
-// Đã cân bằng nhiệt: độ dốc trong 3 phút gần nhất không quá 0.05 °C/phút
+// Thermal equilibrium: slope over the last 3 minutes is at most 0.05 °C/min
 constexpr uint32_t STABLE_WINDOW_MS = 180000;
 constexpr float MAX_STABLE_RATE_C_PER_MIN = 0.05f;
 
-// Nhiệt độ da dùng để ước tính: trung bình 1 phút gần nhất
+// Skin temperature used for the estimate: average of the last 1 minute
 constexpr uint32_t AVERAGE_WINDOW_MS = 60000;
 
-// Có số tạm thời sau 1 phút đeo (giống đồng hồ thông minh), không chờ cân bằng.
-// Trong lúc da còn ấm lên, dự đoán nhiệt độ da khi cân bằng theo mô hình làm ấm dạng mũ:
-//   da_cân_bằng ≈ trung_bình_1_phút + hằng_số_thời_gian × độ_dốc
-// Hằng số 6 phút khớp 2 lần đeo thật (03/11 21:46 và 04/11 08:40, ble_logs seg 9 và 11):
-// sau 1 phút sai số khoảng ±0.5 °C, nếu không dự đoán thì thấp hơn khoảng 2 °C.
+// Provisional value after 1 minute of wear (like a smartwatch), without waiting for equilibrium.
+// While the skin is still warming up, predict the equilibrium skin temperature with an exponential warming model:
+//   skin_equilibrium ≈ average_1_min + time_constant × slope
+// A 6-minute constant fits 2 real wear sessions (03/11 21:46 and 04/11 08:40, ble_logs seg 9 and 11):
+// after 1 minute the error is about ±0.5 °C; without prediction it reads about 2 °C low.
 constexpr uint32_t FIRST_ESTIMATE_MS = 60000;
 constexpr float WARMUP_TIME_CONSTANT_MIN = 6.0f;
 constexpr float MAX_WARMUP_CORRECTION_C = 2.5f;
 
-// Độ lệch (miệng - cổ tay) khi chưa hiệu chuẩn, đo ngày 2026-11-03
+// Offset (oral - wrist) when uncalibrated, measured on 2026-11-03
 constexpr float DEFAULT_OFFSET_C = 2.2f;
 
-// Độ lệch hợp lý khi hiệu chuẩn
+// Plausible offset range for calibration
 constexpr float MIN_OFFSET_C = 0.0f;
 constexpr float MAX_OFFSET_C = 8.0f;
 
 }  // namespace TemperatureThresholds
 
 enum class BodyTemperatureState : uint8_t {
-    Unavailable,  // Không đọc được MAX30205
-    NotWorn,      // Da quá lạnh: không đeo hoặc đeo lỏng
-    Measuring,    // Mới đeo, chưa đủ 1 phút dữ liệu: chưa có số
-    Stabilizing,  // Chưa cân bằng nhiệt: có số tạm thời (đã bù phần da chưa ấm)
-    Stable        // Đã cân bằng: số ổn định, dùng được để hiệu chuẩn
+    Unavailable,  // Cannot read the MAX30205
+    NotWorn,      // Skin too cold: not worn or worn loosely
+    Measuring,    // Just put on, less than 1 minute of data: no value yet
+    Stabilizing,  // Not at equilibrium yet: provisional value (compensated for skin still warming)
+    Stable        // At equilibrium: stable value, usable for calibration
 };
 
 inline const char* bodyTemperatureStateName(BodyTemperatureState state) {
@@ -76,22 +76,22 @@ inline const char* bodyTemperatureStateName(BodyTemperatureState state) {
 struct BodyTemperature {
     BodyTemperatureState state = BodyTemperatureState::Unavailable;
 
-    float skinC = NAN;   // Nhiệt độ da mới nhất
-    float bodyC = NAN;   // Có giá trị khi Stabilizing (tạm thời) hoặc Stable
+    float skinC = NAN;   // Latest skin temperature
+    float bodyC = NAN;   // Valid when Stabilizing (provisional) or Stable
 
     float offsetC = TemperatureThresholds::DEFAULT_OFFSET_C;
-    bool calibrated = false;  // Độ lệch đã được hiệu chuẩn (không phải giá trị mặc định)
+    bool calibrated = false;  // Offset has been calibrated (not the default value)
 
     bool stable() const { return state == BodyTemperatureState::Stable; }
 
-    // Có số để hiển thị/gửi/ghi; số tạm thời được đánh dấu bằng cờ TEMP_UNSTABLE
+    // Has a value to display/send/log; provisional values are marked with the TEMP_UNSTABLE flag
     bool hasEstimate() const {
         return (state == BodyTemperatureState::Stabilizing || state == BodyTemperatureState::Stable) &&
                !isnan(bodyC);
     }
 };
 
-// Cờ nhiệt độ dùng chung cho gói live và log CSV
+// Temperature flags shared by the live packet and the CSV log
 inline uint8_t temperatureFlags(bool skinValid, const BodyTemperature& body) {
     uint8_t flags = 0;
 

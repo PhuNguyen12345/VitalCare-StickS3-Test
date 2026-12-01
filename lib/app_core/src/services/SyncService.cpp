@@ -8,7 +8,7 @@ using namespace BleProtocol;
 
 namespace {
 
-// Vị trí epoch trong gói status: bỏ qua khi so sánh để biết status có đổi không
+// Position of the epoch in the status packet: skipped when comparing to detect status changes
 constexpr size_t STATUS_EPOCH_OFFSET = 3;
 constexpr size_t STATUS_EPOCH_SIZE = 4;
 
@@ -88,7 +88,7 @@ void SyncService::updateConnection() {
 
     log("BLE: disconnected");
 
-    // Segment chưa được ACK vẫn còn trong bộ nhớ, lần sau gửi lại
+    // Segments not yet ACKed stay in storage and are resent next time
     state_ = State::Idle;
 }
 
@@ -164,7 +164,7 @@ void SyncService::handleCommand(const ControlCommand& command, uint32_t nowMs) {
                 break;
             }
 
-            // Từ chối nếu chưa cân bằng nhiệt hoặc độ lệch không hợp lý
+            // Reject if not at thermal equilibrium or the offset is implausible
             bool ok = temperature_->calibrate(command.valueX100 / 100.0f);
 
             if (ok) {
@@ -232,7 +232,7 @@ void SyncService::sendPackets(uint32_t nowMs) {
 
                 size_t read = repository_.readSegment(segmentId_, offset_, packet_ + SYNC_HEADER_SIZE, chunk);
 
-                // Đọc lỗi: kết thúc segment tại vị trí hiện tại, CRC sẽ báo cho app
+                // Read error: end the segment at the current position, the CRC will tell the app
                 if (read == 0) {
                     segmentSize_ = offset_;
                     state_ = State::SendingEnd;
@@ -241,7 +241,7 @@ void SyncService::sendPackets(uint32_t nowMs) {
 
                 encodeSyncHeader(segmentId_, chunkIndex_, SyncType::Data, packet_);
 
-                // Bộ đệm đầy: giữ nguyên offset, lần update sau gửi lại
+                // Buffer full: keep the offset, resend on the next update
                 if (!link_.sendSync(packet_, SYNC_HEADER_SIZE + read)) {
                     return;
                 }
@@ -318,7 +318,7 @@ void SyncService::publishLive(uint32_t nowMs, const HealthReading& reading, cons
         sample.fingerStatus = reading.fingerStatus;
     }
 
-    // Gửi giá trị thô, cờ cho app biết giá trị nào dùng được
+    // Send raw values; flags tell the app which values are usable
     BioSampleQuality quality = evaluateBioSample(reading);
 
     if (!status.senInitialized || !quality.heartRateValid) {

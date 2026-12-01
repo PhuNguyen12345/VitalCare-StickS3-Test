@@ -3,7 +3,7 @@
 #include "board/I2cBusManager.h"
 #include "ports/ITimeProvider.h"
 
-// RTC HYM8563 qua cổng Grove, lưu giờ UTC
+// HYM8563 RTC on the Grove port, stores UTC
 class RtcTimeProvider : public ITimeProvider {
 public:
     RtcTimeProvider(I2cBusManager& bus, uint8_t sda, uint8_t scl, uint8_t address);
@@ -13,7 +13,7 @@ public:
     bool write(const TimeInfo& time) override;
 
 private:
-    // Giờ trước năm này coi như chưa được chỉnh
+    // Times before this year are treated as not set
     static constexpr uint16_t MIN_RELIABLE_YEAR = 2024;
 
     I2cBusManager& bus_;

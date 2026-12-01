@@ -8,12 +8,12 @@
 #include "screens/HomeScreen.h"
 #include "screens/MeasuringScreen.h"
 
-// Nhận mỗi frame sau khi vẽ xong (vd: mirror qua Serial)
+// Receives each frame after drawing (e.g. mirroring over Serial)
 class FrameListener {
 public:
     virtual ~FrameListener() = default;
 
-    // pixels: buffer RGB565 của canvas, byte cao trước
+    // pixels: the canvas RGB565 buffer, high byte first
     virtual void onFrame(const uint8_t* pixels, uint16_t width, uint16_t height, const char* name) = 0;
 };
 
@@ -26,7 +26,7 @@ public:
     void showBoot();
     void render(const AppViewModel& model) override;
 
-    // Dải màu kiểm tra thứ tự byte RGB565 phía Python
+    // Color bars to check RGB565 byte order on the Python side
     void showTestPattern();
 
     void setFrameListener(FrameListener* listener) { frameListener_ = listener; }

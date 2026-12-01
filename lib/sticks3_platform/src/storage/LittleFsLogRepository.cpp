@@ -17,7 +17,7 @@ void LittleFsLogRepository::segmentPath(uint16_t id, char* out, size_t size) {
 }
 
 bool LittleFsLogRepository::begin() {
-    // Partition "spiffs" (1.5MB); format nếu chưa có filesystem
+    // "spiffs" partition (1.5MB); format if there is no filesystem yet
     ready_ = LittleFS.begin(true);
 
     if (!ready_) {
@@ -64,8 +64,8 @@ bool LittleFsLogRepository::begin() {
         activeId_ = 1;
         activeSize_ = 0;
     } else {
-        // Mỗi lần khởi động ghi sang segment mới: không ghi tiếp vào file của firmware cũ
-        // (có thể khác định dạng), segment cũ được coi là đã đóng và sẵn sàng đồng bộ
+        // Each boot writes to a new segment: never append to a file from older firmware
+        // (the format may differ); old segments are treated as closed and ready to sync
         oldestId_ = minId;
         activeId_ = maxId + 1;
         activeSize_ = 0;
@@ -92,7 +92,7 @@ bool LittleFsLogRepository::append(const LogRecord& record) {
         rotate();
     }
 
-    // Gần đầy: xóa segment cũ nhất (dữ liệu chưa đồng bộ sẽ mất)
+    // Nearly full: delete the oldest segment (unsynced data is lost)
     while (stats_.freeBytes < reserveBytes_ && deleteOldestForSpace()) {
         stats_.overflow = true;
     }
@@ -225,12 +225,12 @@ bool LittleFsLogRepository::deleteSegment(uint16_t id) {
         activeSize_ = 0;
     }
 
-    // Lần tìm kế tiếp bắt đầu sau segment vừa xóa, tránh mở file không tồn tại (log lỗi vfs)
+    // The next search starts after the deleted segment, to avoid opening a missing file (vfs error log)
     if (id == oldestId_) {
         oldestId_ = id + 1;
     }
 
-    // Đã đồng bộ hết thì xóa cờ tràn bộ nhớ
+    // Everything synced: clear the storage overflow flag
     if (stats_.segmentCount == 0) {
         stats_.overflow = false;
     }

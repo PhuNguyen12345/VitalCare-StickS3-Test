@@ -133,7 +133,7 @@ Plan chi tiết và câu hỏi còn mở: [docs/PLAN_POWER_AND_MODES.md](docs/PL
 ## Quy ước làm việc
 
 - **Code:**
-  - Thụt lề 4 dấu cách, comment tiếng Việt.
+  - Thụt lề 4 dấu cách, comment tiếng Anh (đã chuyển toàn bộ từ tiếng Việt ngày 01/12/2026).
   - Đầu mỗi phần có banner `// ====`.
   - Lời gọi hàm nhiều tham số thì xuống dòng mỗi tham số.
 - **Kiểm tra:** sau mỗi thay đổi phải `pio run` thành công và `pio test -e native` pass. Logic mới trong `app_core` phải có test native.

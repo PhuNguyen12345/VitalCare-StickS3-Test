@@ -2,10 +2,10 @@
 
 #include "services/AlertService.h"
 
-// Checklist kiểm thử của docs/ALERT_MECHANISM.md (mục 7), áp vào StickS3
+// Test checklist from docs/ALERT_MECHANISM.md (section 7), applied to the StickS3
 
 // ======================================================
-// Tiện ích
+// Helpers
 // ======================================================
 
 static VitalSigns vitals(int heartRate, int spo2, float bodyC = NAN, bool calibrated = true) {
@@ -31,11 +31,11 @@ static VitalSigns vitals(int heartRate, int spo2, float bodyC = NAN, bool calibr
 }
 
 static const VitalSigns NORMAL = vitals(72, 98, 36.6f);
-static const VitalSigns LOW_SPO2 = vitals(72, 90, 36.6f);      // SpO2 3 điểm: CRITICAL
-static const VitalSigns VERY_LOW_SPO2 = vitals(72, 84, 36.6f); // Cực đoan: báo ngay
-static const VitalSigns NO_FINGER = vitals(-1, -1, 36.6f);     // Rút ngón tay
+static const VitalSigns LOW_SPO2 = vitals(72, 90, 36.6f);      // SpO2 3 points: CRITICAL
+static const VitalSigns VERY_LOW_SPO2 = vitals(72, 84, 36.6f); // Extreme: alert immediately
+static const VitalSigns NO_FINGER = vitals(-1, -1, 36.6f);     // Finger removed
 
-// Gọi update mỗi 100 ms từ fromMs tới toMs (tính cả hai đầu)
+// Calls update every 100 ms from fromMs to toMs (both inclusive)
 static void run(AlertService& service, uint32_t fromMs, uint32_t toMs, const VitalSigns& value) {
     for (uint32_t now = fromMs; now <= toMs; now += 100) {
         service.update(now, value);
@@ -46,7 +46,7 @@ void setUp() {}
 void tearDown() {}
 
 // ======================================================
-// Vào báo động
+// Entering the alarm
 // ======================================================
 
 void test_single_noisy_sample_does_not_alarm() {
@@ -65,7 +65,7 @@ void test_critical_confirmed_after_8_seconds() {
 
     run(service, 0, 7900, LOW_SPO2);
 
-    // Đang chờ xác nhận: chỉ báo trên màn hình như WARNING, không kêu
+    // Awaiting confirmation: on-screen WARNING only, no sound
     TEST_ASSERT_EQUAL(AlertLevel::Warning, service.status().level);
     TEST_ASSERT_FALSE(service.status().soundOn);
 
@@ -94,7 +94,7 @@ void test_warning_never_sounds() {
     TEST_ASSERT_FALSE(service.status().soundOn);
 }
 
-// CRITICAL chỉ do nhiệt độ chưa hiệu chuẩn: phải kéo dài 5 phút
+// CRITICAL caused only by uncalibrated temperature: must persist for 5 minutes
 void test_uncalibrated_temperature_needs_5_minutes() {
     AlertService service;
     const VitalSigns cold = vitals(-1, -1, 34.8f, false);
@@ -117,7 +117,7 @@ void test_calibrated_temperature_uses_normal_confirm() {
     TEST_ASSERT_FALSE(service.status().temperatureUncalibrated);
 }
 
-// Nhiệt độ chưa hiệu chuẩn nhưng mạch/SpO2 tự đủ CRITICAL: không phải chờ 5 phút
+// Temperature uncalibrated but pulse/SpO2 are CRITICAL on their own: no 5-minute wait
 void test_uncalibrated_temperature_does_not_delay_spo2_alarm() {
     AlertService service;
 
@@ -127,7 +127,7 @@ void test_uncalibrated_temperature_does_not_delay_spo2_alarm() {
 }
 
 // ======================================================
-// Tạm tắt còi
+// Silencing the alarm
 // ======================================================
 
 static AlertService criticalService() {
@@ -174,13 +174,13 @@ void test_worsening_rings_again_immediately() {
     run(service, 9100, 20000, LOW_SPO2);
     TEST_ASSERT_FALSE(service.status().soundOn);
 
-    // SpO2 90 + mạch 135: EWS 6
+    // SpO2 90 + pulse 135: EWS 6
     service.update(20100, vitals(135, 90, 36.6f));
     TEST_ASSERT_TRUE(service.status().soundOn);
 }
 
 // ======================================================
-// Thoát báo động
+// Exiting the alarm
 // ======================================================
 
 void test_clears_after_15_seconds_of_normal_readings() {
@@ -198,14 +198,14 @@ void test_clears_after_15_seconds_of_normal_readings() {
 void test_short_normal_interruption_does_not_clear() {
     AlertService service = criticalService();
 
-    run(service, 8100, 18000, NORMAL);   // 10 s bình thường
-    run(service, 18100, 19000, LOW_SPO2); // lại CRITICAL
-    run(service, 19100, 30000, NORMAL);  // 11 s bình thường
+    run(service, 8100, 18000, NORMAL);   // 10 s normal
+    run(service, 18100, 19000, LOW_SPO2); // CRITICAL again
+    run(service, 19100, 30000, NORMAL);  // 11 s normal
 
     TEST_ASSERT_TRUE(service.status().critical());
 }
 
-// Rút ngón tay khi đang báo động: không tự thoát, vẫn kêu cho tới khi xác nhận
+// Finger removed during an alarm: does not exit by itself, keeps sounding until acknowledged
 void test_signal_loss_keeps_alarm() {
     AlertService service = criticalService();
 
@@ -217,7 +217,7 @@ void test_signal_loss_keeps_alarm() {
     TEST_ASSERT_EQUAL_UINT8(90, service.status().alarmVitals.spo2);
 }
 
-// Đã xác nhận rồi mất tín hiệu: hết thời gian tạm dừng cũng không kêu lại, chờ đo lại
+// Acknowledged, then signal lost: no re-sounding when the silence period ends, wait for a new reading
 void test_silenced_signal_loss_stays_quiet() {
     AlertService service = criticalService();
     service.acknowledge(9000);
@@ -227,12 +227,12 @@ void test_silenced_signal_loss_stays_quiet() {
     TEST_ASSERT_TRUE(service.status().critical());
     TEST_ASSERT_FALSE(service.status().soundOn);
 
-    // Đo lại vẫn CRITICAL: kêu lại
+    // Re-measured and still CRITICAL: sounds again
     service.update(9000 + AlertTiming::SILENCE_MS + 30100, LOW_SPO2);
     TEST_ASSERT_TRUE(service.status().soundOn);
 }
 
-// Đo lại thấy bình thường: thoát sau 15 s
+// Re-measured and normal: exits after 15 s
 void test_remeasure_normal_clears_after_signal_loss() {
     AlertService service = criticalService();
     service.acknowledge(9000);

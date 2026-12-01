@@ -3,8 +3,8 @@
 #include <math.h>
 #include <stdint.h>
 
-// Số liệu mới nhất từ các cảm biến.
-// Mỗi provider chỉ ghi vào phần dữ liệu của mình.
+// Latest readings from the sensors.
+// Each provider only writes its own part of the data.
 struct HealthReading {
     // MAX30205
     float temperatureC = NAN;
@@ -19,20 +19,20 @@ struct HealthReading {
 };
 
 // ======================================================
-// Đánh giá mẫu SEN — quy tắc chung cho màn hình, gói live và log CSV
+// SEN sample evaluation — shared rule for the screen, live packet and CSV log
 // ======================================================
 
 namespace SampleThresholds {
 
-// confidence của MAX32664 (MODE_ONE) là độ tin cậy của nhịp tim
+// MAX32664 confidence (MODE_ONE) is the heart-rate confidence
 constexpr uint8_t MIN_CONFIDENCE = 50;
 
 }  // namespace SampleThresholds
 
 struct BioSampleQuality {
-    bool fingerDetected = false;  // Đã đọc SEN và phát hiện ngón tay (status 3)
-    bool heartRateValid = false;  // Có ngón tay, hr > 0, confidence đạt ngưỡng
-    bool spo2Valid = false;       // Nhịp tim hợp lệ và 0 < spo2 <= 100
+    bool fingerDetected = false;  // SEN read and finger detected (status 3)
+    bool heartRateValid = false;  // Finger present, hr > 0, confidence meets the threshold
+    bool spo2Valid = false;       // Valid heart rate and 0 < spo2 <= 100
 };
 
 inline BioSampleQuality evaluateBioSample(const HealthReading& reading) {
@@ -45,7 +45,7 @@ inline BioSampleQuality evaluateBioSample(const HealthReading& reading) {
         reading.heartRate > 0 &&
         reading.confidence >= SampleThresholds::MIN_CONFIDENCE;
 
-    // SpO2 tính từ cùng tín hiệu với nhịp tim, và MAX32664 trả 0 khi chưa tính xong
+    // SpO2 is computed from the same signal as heart rate, and the MAX32664 returns 0 until it has a result
     quality.spo2Valid =
         quality.heartRateValid &&
         reading.spo2 > 0 &&

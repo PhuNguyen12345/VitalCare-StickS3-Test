@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 struct DeviceStatus {
-    // Không đọc được pin. Cùng là giá trị byte `battery` trong gói BLE status
+    // Battery unreadable. Same value as the `battery` byte in the BLE status packet
     static constexpr uint8_t BATTERY_UNKNOWN = 0xFF;
 
     bool senInitialized = false;
@@ -13,11 +13,11 @@ struct DeviceStatus {
     uint8_t batteryLevel = BATTERY_UNKNOWN;
     bool charging = false;
 
-    // BLE và lưu trữ
+    // BLE and storage
     bool bleConnected = false;
     bool syncing = false;
     uint16_t pendingSegments = 0;
 
-    // Đang báo động mức CRITICAL: bật cờ ALERT trong gói live
+    // CRITICAL alarm active: sets the ALERT flag in the live packet
     bool alertActive = false;
 };

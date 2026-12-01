@@ -3,8 +3,8 @@
 I2cBusManager::I2cBusManager(TwoWire& wire, uint32_t frequency, uint16_t timeoutMs)
     : wire_(wire), frequency_(frequency), timeoutMs_(timeoutMs) {}
 
-// Điện trở kéo lên nằm trên board cảm biến (nối 3V3 của cảm biến).
-// Kéo xuống nội ~45k yếu hơn kéo lên ngoài ~4.7k: đọc HIGH nghĩa là kéo lên còn hoạt động
+// The pull-up resistors are on the sensor board (connected to the sensor's 3V3).
+// The internal ~45k pull-down is weaker than the external ~4.7k pull-up: reading HIGH means the pull-up is working
 static bool hasPullUp(uint8_t pin) {
     pinMode(pin, INPUT_PULLDOWN);
     delay(2);

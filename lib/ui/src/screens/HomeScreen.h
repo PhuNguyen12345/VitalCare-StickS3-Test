@@ -4,7 +4,7 @@
 
 #include "screens/Screen.h"
 
-// Trang đồng hồ
+// Clock page
 class HomeScreen : public Screen {
 public:
     const char* name() const override { return "clock"; }

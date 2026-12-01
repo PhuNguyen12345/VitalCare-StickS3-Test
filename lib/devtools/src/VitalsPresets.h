@@ -5,21 +5,21 @@
 #include "domain/EarlyWarning.h"
 
 // ======================================================
-// Tình huống giả lập cho bộ cảnh báo, gửi bằng một phím số qua Serial.
-// Dùng để kiểm thử và demo các mức cảnh báo mà không cần tạo chỉ số bất thường thật.
-// '0' = tắt giả lập (do SerialRemote xử lý)
+// Simulated scenarios for the alert engine, triggered by a digit key over Serial.
+// Used to test and demo alert levels without producing real abnormal vitals.
+// '0' = stop simulation (handled by SerialRemote)
 // ======================================================
 
 struct VitalsPreset {
     char key;
     const char* name;
-    int heartRate;     // < 0: không có số
-    int spo2;          // < 0: không có số
-    float bodyC;       // NAN: không có số
+    int heartRate;     // < 0: no value
+    int spo2;          // < 0: no value
+    float bodyC;       // NAN: no value
     bool calibrated;
 };
 
-// Điểm NEWS2 ghi trong tên để đối chiếu với màn hình
+// NEWS2 score is included in the name for comparison with the screen
 constexpr VitalsPreset VITALS_PRESETS[] = {
     {'1', "normal HR72 SpO2 98 T36.6 (EWS 0)", 72, 98, 36.6f, true},
     {'2', "warning HR105 SpO2 95 T38.4 (EWS 3)", 105, 95, 38.4f, true},

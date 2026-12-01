@@ -5,7 +5,7 @@
 
 #include "ports/IConnectivity.h"
 
-// GATT server NimBLE: live / control / sync / status
+// NimBLE GATT server: live / control / sync / status
 class BleManager : public IConnectivity {
 public:
     struct Uuids {
@@ -34,7 +34,7 @@ private:
     class ServerCallbacks;
     class ControlCallbacks;
 
-    // Lệnh ghi từ điện thoại, đưa vào hàng đợi để loop xử lý
+    // Write commands from the phone, queued for the loop to handle
     struct ControlMessage {
         uint8_t length;
         uint8_t data[20];

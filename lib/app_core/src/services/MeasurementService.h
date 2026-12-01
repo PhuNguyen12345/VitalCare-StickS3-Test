@@ -7,23 +7,23 @@
 #include "domain/HealthReading.h"
 #include "ports/ISensorProvider.h"
 
-// Đọc từng cảm biến theo chu kỳ riêng, giữ số liệu mới nhất
+// Reads each sensor on its own period and keeps the latest readings
 class MeasurementService {
 public:
     static constexpr size_t MAX_SOURCES = 4;
 
-    // Cảm biến lỗi liên tiếp thì giãn chu kỳ đọc: mỗi lần đọc lỗi chờ hết timeout I2C,
-    // đọc dày đặc sẽ làm chậm cả vòng loop (nút bấm, màn hình)
+    // Back off the read period after consecutive sensor failures: each failed read waits for the I2C timeout,
+    // so frequent reads would slow the whole loop (buttons, display)
     static constexpr uint8_t FAILURES_BEFORE_BACKOFF = 3;
     static constexpr uint32_t RETRY_INTERVAL_MS = 10000;
 
     bool addSource(ISensorProvider& provider, uint32_t intervalMs);
 
-    // Khởi tạo các cảm biến theo thứ tự đã thêm, rồi đọc lần đầu
+    // Initializes sensors in the order they were added, then does a first read
     void begin(uint32_t nowMs);
     void update(uint32_t nowMs);
 
-    // Chu kỳ đọc hiện tại của nguồn thứ index (để test)
+    // Current read period of source number index (for tests)
     uint32_t currentIntervalMs(size_t index) const;
 
     const HealthReading& reading() const { return reading_; }

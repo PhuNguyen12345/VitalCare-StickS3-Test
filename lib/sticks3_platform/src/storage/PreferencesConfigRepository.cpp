@@ -6,7 +6,7 @@ constexpr const char* NAMESPACE = "vitalcare";
 constexpr const char* KEY_TZ_MINUTES = "tz_min";
 constexpr const char* KEY_TEMP_OFFSET = "t_ofs";
 
-// Giá trị lưu không bao giờ bằng mức này: dùng để biết chưa có key
+// Stored values never equal this: used to detect a missing key
 constexpr int16_t MISSING = INT16_MIN;
 
 }  // namespace

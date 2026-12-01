@@ -4,7 +4,7 @@
 
 #include "screens/Screen.h"
 
-// Một lớp dùng chung cho ba trang đo: nhiệt độ, nhịp tim, SpO2
+// One class shared by the three measurement pages: temperature, heart rate, SpO2
 class MeasuringScreen : public Screen {
 public:
     enum class Metric : uint8_t {
@@ -43,7 +43,7 @@ public:
     }
 
 private:
-    // Nhiệt độ cơ thể ước tính (xem BodyTemperatureEstimator), kèm nhiệt độ da thô
+    // Estimated body temperature (see BodyTemperatureEstimator), with the raw skin temperature
     void drawTemperature(M5Canvas& canvas, const AppViewModel& model) {
         const BodyTemperature& body = model.bodyTemperature;
 
@@ -64,7 +64,7 @@ private:
             return;
         }
 
-        // Mới đeo, chưa đủ 1 phút: chưa có số
+        // Just put on, less than 1 minute: no value yet
         if (!body.hasEstimate()) {
             drawCentered(canvas, "--.- C", TFT_DARKGREY, Theme::FONT_VALUE, -7);
 
@@ -73,8 +73,8 @@ private:
             return;
         }
 
-        // "~": nhiệt độ ước tính, làm tròn 0.1 °C.
-        // Trắng: số tạm thời (chưa cân bằng nhiệt); xanh: đã cân bằng
+        // "~": estimated temperature, rounded to 0.1 °C.
+        // White: provisional value (not at thermal equilibrium); green: at equilibrium
         char valueText[20];
         snprintf(valueText, sizeof(valueText), "~%.1f C", body.bodyC);
         drawCentered(canvas, valueText, body.stable() ? TFT_GREEN : TFT_WHITE, Theme::FONT_VALUE, -7);
@@ -94,7 +94,7 @@ private:
         drawCentered(canvas, detailText, body.calibrated ? TFT_WHITE : TFT_DARKGREY, Theme::FONT_SMALL, 27);
     }
 
-    // Nhịp tim và SpO2 chỉ khác tiêu đề, gợi ý và định dạng giá trị
+    // Heart rate and SpO2 differ only in title, hint and value format
     void drawBio(M5Canvas& canvas, const AppViewModel& model) {
         const bool isHeartRate = metric_ == Metric::HeartRate;
         const HealthReading& reading = model.reading;
@@ -110,7 +110,7 @@ private:
             return;
         }
 
-        // Cùng quy tắc với gói live và log CSV
+        // Same rule as the live packet and the CSV log
         BioSampleQuality quality = evaluateBioSample(reading);
 
         if (!quality.fingerDetected) {
@@ -126,7 +126,7 @@ private:
             return;
         }
 
-        // Có ngón tay nhưng chưa đạt ngưỡng: chưa hiện số
+        // Finger present but below the threshold: no value shown yet
         if (!(isHeartRate ? quality.heartRateValid : quality.spo2Valid)) {
             drawCentered(canvas, isHeartRate ? "-- BPM" : "-- %", TFT_DARKGREY, Theme::FONT_VALUE, -7);
             drawCentered(canvas, "Measuring...", TFT_YELLOW, Theme::FONT_SMALL, 27);
@@ -145,7 +145,7 @@ private:
 
         char confidenceText[24];
 
-        // confidence là độ tin cậy của nhịp tim, ghi rõ khi ở trang SpO2
+        // confidence is the heart-rate confidence; stated explicitly on the SpO2 page
         snprintf(
             confidenceText,
             sizeof(confidenceText),

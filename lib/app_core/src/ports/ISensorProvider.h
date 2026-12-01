@@ -9,9 +9,9 @@ public:
 
     virtual bool begin() = 0;
 
-    // Chỉ ghi vào phần dữ liệu của cảm biến này
+    // Only writes this sensor's part of the data
     virtual bool read(HealthReading& out) = 0;
 
-    // Ghi trạng thái của cảm biến này vào DeviceStatus
+    // Writes this sensor's state into DeviceStatus
     virtual void reportStatus(DeviceStatus& status) const = 0;
 };

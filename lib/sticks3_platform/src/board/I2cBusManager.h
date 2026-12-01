@@ -3,27 +3,27 @@
 #include <Arduino.h>
 #include <Wire.h>
 
-// Chuyển bus Wire giữa các cặp chân (Grove RTC <-> Hat2)
+// Switches the Wire bus between pin pairs (Grove RTC <-> Hat2)
 class I2cBusManager {
 public:
     I2cBusManager(TwoWire& wire, uint32_t frequency, uint16_t timeoutMs);
 
-    // Không khởi tạo lại nếu đã ở đúng bus
+    // Does not reinitialize if already on the right bus
     bool select(uint8_t sda, uint8_t scl);
 
     TwoWire& wire() { return wire_; }
 
     // ======================================================
-    // Tự kiểm tra bus (chẩn đoán đứt dây / mất nguồn cảm biến)
+    // Bus self-test (diagnoses broken wires / sensor power loss)
     // ======================================================
 
     struct BusCheck {
-        bool sdaPulledUp = false;  // Có điện trở kéo lên (board cảm biến đang có nguồn)
+        bool sdaPulledUp = false;  // Pull-up present (sensor board is powered)
         bool sclPulledUp = false;
-        uint8_t found = 0;         // Số địa chỉ phản hồi trong danh sách
+        uint8_t found = 0;         // Number of addresses in the list that responded
     };
 
-    // Đo mức nghỉ của SDA/SCL rồi dò các địa chỉ, in kết quả ra Serial
+    // Checks the idle level of SDA/SCL, then probes the addresses and prints results to Serial
     BusCheck check(
         const char* name,
         uint8_t sda,

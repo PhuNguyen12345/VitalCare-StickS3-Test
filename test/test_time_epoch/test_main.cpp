@@ -6,7 +6,7 @@
 void setUp() {}
 void tearDown() {}
 
-// gmtime_r là hàm POSIX, Windows (MinGW/UCRT) chỉ có gmtime_s với thứ tự tham số đảo ngược
+// gmtime_r is a POSIX function; Windows (MinGW/UCRT) only has gmtime_s with the parameter order reversed
 static void utcFromEpoch(time_t raw, struct tm& out) {
 #ifdef _WIN32
     gmtime_s(&out, &raw);
@@ -26,14 +26,14 @@ static void assertTime(uint16_t y, uint8_t mo, uint8_t d, uint8_t h, uint8_t mi,
 
 void test_known_dates() {
     assertTime(1970, 1, 1, 0, 0, 0, fromEpoch(0));
-    assertTime(2000, 2, 29, 0, 0, 0, fromEpoch(951782400));    // năm nhuận chia hết 400
-    assertTime(2024, 2, 29, 12, 30, 15, fromEpoch(1709209815)); // năm nhuận
-    assertTime(2024, 12, 31, 23, 59, 59, fromEpoch(1735689599)); // cuối năm
-    assertTime(2100, 3, 1, 0, 0, 0, fromEpoch(4107542400u));   // 2100 không nhuận
+    assertTime(2000, 2, 29, 0, 0, 0, fromEpoch(951782400));    // leap year divisible by 400
+    assertTime(2024, 2, 29, 12, 30, 15, fromEpoch(1709209815)); // leap year
+    assertTime(2024, 12, 31, 23, 59, 59, fromEpoch(1735689599)); // end of year
+    assertTime(2100, 3, 1, 0, 0, 0, fromEpoch(4107542400u));   // 2100 is not a leap year
 }
 
 void test_round_trip_matches_libc() {
-    // Mỗi bước ~ 1 ngày 1 giờ 1 phút 1 giây, từ 1970 tới 2105
+    // Each step ~ 1 day 1 hour 1 minute 1 second, from 1970 to 2105
     for (uint32_t epoch = 0; epoch < 4260000000u; epoch += 90061u) {
         TimeInfo t = fromEpoch(epoch);
         TEST_ASSERT_EQUAL_UINT32(epoch, toEpoch(t));

@@ -6,10 +6,10 @@
 #include "ports/IConfigRepository.h"
 #include "ports/ITimeProvider.h"
 
-// RTC lưu giờ UTC, UI hiển thị giờ địa phương (UTC + múi giờ)
+// The RTC stores UTC; the UI shows local time (UTC + time zone)
 class TimeService {
 public:
-    // config có thể là nullptr (dùng khi test)
+    // config may be nullptr (used in tests)
     TimeService(
         ITimeProvider& provider,
         IConfigRepository* config,
@@ -20,18 +20,18 @@ public:
     void begin(uint32_t nowMs);
     void update(uint32_t nowMs);
 
-    // Giờ UTC đọc từ RTC
+    // UTC time read from the RTC
     const TimeInfo& time() const { return time_; }
 
-    // Giờ địa phương để hiển thị
+    // Local time for display
     TimeInfo localTime() const;
 
-    // 0 nếu chưa đọc được RTC
+    // 0 if the RTC has not been read
     uint32_t epochUtc() const;
 
     int16_t tzMinutes() const { return tzMinutes_; }
 
-    // Chỉnh giờ (từ điện thoại): ghi RTC, lưu múi giờ, đọc lại
+    // Sets the time (from the phone): writes the RTC, saves the time zone, reads back
     bool setTime(uint32_t epochUtc, int16_t tzMinutes);
 
 private:

@@ -31,7 +31,7 @@ public:
 };
 
 // ======================================================
-// Tiện ích
+// Helpers
 // ======================================================
 
 static HealthReading skin(float celsius) {
@@ -41,7 +41,7 @@ static HealthReading skin(float celsius) {
     return reading;
 }
 
-// Cấp mẫu mỗi 1 giây từ startMs tới endMs; nhiệt độ theo hàm của thời gian (ms)
+// Feeds a sample every 1 second from startMs to endMs; temperature is a function of time (ms)
 template <typename SkinFn>
 static void feed(BodyTemperatureEstimator& estimator, uint32_t startMs, uint32_t endMs, SkinFn skinAt) {
     for (uint32_t now = startMs; now <= endMs; now += 1000) {
@@ -92,23 +92,23 @@ void test_estimate_after_one_minute_stable_after_three() {
     BodyTemperatureEstimator estimator(nullptr);
     estimator.begin(0);
 
-    // 30 giây đầu: chưa có số
+    // First 30 seconds: no value yet
     feed(estimator, 0, 30000, [](uint32_t) { return 34.17f; });
     TEST_ASSERT_EQUAL(BodyTemperatureState::Measuring, estimator.current().state);
     TEST_ASSERT_FALSE(estimator.current().hasEstimate());
 
-    // Sau 1 phút: có số tạm thời, da không đổi nên không bù
+    // After 1 minute: provisional value, skin constant so no compensation
     feed(estimator, 31000, MINUTE, [](uint32_t) { return 34.17f; });
     TEST_ASSERT_EQUAL(BodyTemperatureState::Stabilizing, estimator.current().state);
     TEST_ASSERT_TRUE(estimator.current().hasEstimate());
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 34.17f + DEFAULT_OFFSET_C, estimator.current().bodyC);
 
-    // Đủ 3 phút ổn định: Stable
+    // After 3 stable minutes: Stable
     feed(estimator, MINUTE + 1000, 4 * MINUTE, [](uint32_t) { return 34.17f; });
     TEST_ASSERT_EQUAL(BodyTemperatureState::Stable, estimator.current().state);
 }
 
-// Đường cong đo ngày 2026-11-03: tăng nhanh sau khi đeo, đứng yên từ khoảng phút 17
+// Curve measured on 2026-11-03: rises quickly after wearing, flat from about minute 17
 static float wearCurve(uint32_t ms) {
     float minutes = ms / 60000.0f;
     return 34.17f - 3.5f * expf(-minutes / 4.0f);
@@ -118,17 +118,17 @@ void test_rising_skin_is_not_stable_but_predicted() {
     BodyTemperatureEstimator estimator(nullptr);
     estimator.begin(0);
 
-    feed(estimator, 0, 10 * MINUTE, wearCurve);  // Phút 10 vẫn tăng khoảng 0.07 °C/phút
+    feed(estimator, 0, 10 * MINUTE, wearCurve);  // At minute 10 it is still rising about 0.07 °C/min
 
     TEST_ASSERT_EQUAL(BodyTemperatureState::Stabilizing, estimator.current().state);
 
-    // Số tạm thời đã được bù về gần giá trị cân bằng
+    // The provisional value has been compensated close to the equilibrium value
     TEST_ASSERT_FLOAT_WITHIN(0.3f, 34.17f + DEFAULT_OFFSET_C, estimator.current().bodyC);
 }
 
 // ======================================================
-// Dữ liệu thật: nhiệt độ da (x100) mỗi 10 giây từ lúc đeo, ble_logs seg 9 và 11.
-// Giá trị cân bằng = trung bình phút 15-20 của chính lần đeo đó.
+// Real data: skin temperature (x100) every 10 seconds from wearing, ble_logs seg 9 and 11.
+// Equilibrium value = average of minutes 15-20 of that same session.
 // ======================================================
 
 static const int16_t WEAR_2026_11_03[] = {
@@ -152,7 +152,7 @@ static void assertRealWear(const int16_t* series, size_t length, float plateau) 
     for (uint32_t now = 0; now <= endMs; now += 1000) {
         estimator.update(now, skin(series[now / 10000] / 100.0f));
 
-        // Từ phút 1 trở đi: luôn có số, sai số so với lúc cân bằng không quá 0.7 °C
+        // From minute 1 on: always has a value, error vs. equilibrium at most 0.7 °C
         if (now >= MINUTE && now % 10000 == 0) {
             TEST_ASSERT_TRUE(estimator.current().hasEstimate());
             TEST_ASSERT_FLOAT_WITHIN(0.7f, plateau + DEFAULT_OFFSET_C, estimator.current().bodyC);
@@ -169,13 +169,13 @@ void test_cooling_skin_is_not_corrected() {
     BodyTemperatureEstimator estimator(nullptr);
     estimator.begin(0);
 
-    // Da nguội dần 0.3 °C/phút (ví dụ ra ngoài trời lạnh): không bù xuống
+    // Skin cooling 0.3 °C/min (e.g. going out into the cold): no downward compensation
     feed(estimator, 0, 2 * MINUTE, [](uint32_t ms) { return 34.0f - 0.3f * ms / 60000.0f; });
 
     const BodyTemperature& body = estimator.current();
     TEST_ASSERT_EQUAL(BodyTemperatureState::Stabilizing, body.state);
 
-    // Trung bình 1 phút gần nhất: phút 1-2, tức khoảng 34.0 - 0.45
+    // Average of the last 1 minute: minutes 1-2, i.e. about 34.0 - 0.45
     TEST_ASSERT_FLOAT_WITHIN(0.05f, 34.0f - 0.45f + DEFAULT_OFFSET_C, body.bodyC);
 }
 
@@ -183,10 +183,10 @@ void test_warmup_correction_is_capped() {
     BodyTemperatureEstimator estimator(nullptr);
     estimator.begin(0);
 
-    // Tăng rất nhanh 2 °C/phút (bất thường): phần bù không vượt giới hạn
+    // Very fast rise of 2 °C/min (abnormal): compensation does not exceed the limit
     feed(estimator, 0, MINUTE, [](uint32_t ms) { return 31.0f + 2.0f * ms / 60000.0f; });
 
-    float average = 32.0f;  // Trung bình 0-60 giây
+    float average = 32.0f;  // Average over 0-60 seconds
     TEST_ASSERT_FLOAT_WITHIN(0.05f, average + MAX_WARMUP_CORRECTION_C + DEFAULT_OFFSET_C, estimator.current().bodyC);
 }
 
@@ -205,7 +205,7 @@ void test_small_noise_stays_stable() {
     BodyTemperatureEstimator estimator(nullptr);
     estimator.begin(0);
 
-    // ±0.02 °C như quan sát khi gõ phím
+    // ±0.02 °C as observed while typing
     feed(estimator, 0, 6 * MINUTE, [](uint32_t ms) { return (ms / 10000) % 2 ? 34.19f : 34.15f; });
 
     TEST_ASSERT_EQUAL(BodyTemperatureState::Stable, estimator.current().state);
@@ -221,7 +221,7 @@ void test_taking_off_resets_and_requires_new_window() {
     feed(estimator, 5 * MINUTE + 1000, 6 * MINUTE, [](uint32_t) { return 27.0f; });
     TEST_ASSERT_EQUAL(BodyTemperatureState::NotWorn, estimator.current().state);
 
-    // Đeo lại: đo lại từ đầu, chưa đủ 1 phút thì chưa có số
+    // Worn again: measure from scratch, no value before 1 minute
     feed(estimator, 6 * MINUTE + 1000, 7 * MINUTE, [](uint32_t) { return 34.17f; });
     TEST_ASSERT_EQUAL(BodyTemperatureState::Measuring, estimator.current().state);
 }
@@ -232,7 +232,7 @@ void test_calibrate_requires_stable() {
     estimator.begin(0);
     feed(estimator, 0, 2 * MINUTE, [](uint32_t) { return 34.17f; });
 
-    // Đã có số tạm thời nhưng chưa cân bằng: không cho hiệu chuẩn
+    // Provisional value but not at equilibrium: calibration not allowed
     TEST_ASSERT_TRUE(estimator.current().hasEstimate());
     TEST_ASSERT_FALSE(estimator.calibrate(36.4f));
     TEST_ASSERT_FALSE(config.hasOffset);
@@ -244,7 +244,7 @@ void test_calibrate_with_oral_reference() {
     estimator.begin(0);
     feed(estimator, 0, 5 * MINUTE, [](uint32_t) { return 34.17f; });
 
-    // Số đo 22:05: miệng 36.4, cổ tay 34.17
+    // Reading at 22:05: oral 36.4, wrist 34.17
     TEST_ASSERT_TRUE(estimator.calibrate(36.4f));
 
     const BodyTemperature& body = estimator.current();
@@ -260,8 +260,8 @@ void test_rejects_implausible_offset() {
     estimator.begin(0);
     feed(estimator, 0, 5 * MINUTE, [](uint32_t) { return 34.17f; });
 
-    TEST_ASSERT_FALSE(estimator.calibrate(30.0f));   // độ lệch âm
-    TEST_ASSERT_FALSE(estimator.calibrate(45.0f));   // độ lệch > 8 °C
+    TEST_ASSERT_FALSE(estimator.calibrate(30.0f));   // negative offset
+    TEST_ASSERT_FALSE(estimator.calibrate(45.0f));   // offset > 8 °C
     TEST_ASSERT_FALSE(estimator.current().calibrated);
 }
 

@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 // ======================================================
-// Chân và địa chỉ I2C của M5StickS3 + ngoại vi
+// I2C pins and addresses of the M5StickS3 + peripherals
 // ======================================================
 
 namespace BoardPins {
@@ -13,7 +13,7 @@ constexpr uint8_t RTC_SDA = 9;
 constexpr uint8_t RTC_SCL = 10;
 constexpr uint8_t RTC_ADDRESS = 0x51;
 
-// Bus Hat2 dùng chung cho MAX30205 và SEN-15219
+// Hat2 bus shared by the MAX30205 and SEN-15219
 constexpr uint8_t HAT_SDA = 7;
 constexpr uint8_t HAT_SCL = 6;
 

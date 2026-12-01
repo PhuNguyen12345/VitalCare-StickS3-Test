@@ -16,7 +16,7 @@ App::App(
       temperatureEstimator_(temperatureEstimator) {}
 
 void App::begin(uint32_t nowMs) {
-    // Khởi tạo SEN trước (theo thứ tự đã thêm vào MeasurementService), rồi tới RTC
+    // Initialize SEN first (in the order added to MeasurementService), then the RTC
     if (measurementService_ != nullptr) {
         measurementService_->begin(nowMs);
     }
@@ -82,17 +82,17 @@ void App::handleEvent(AppEvent event) {
     log(message);
 
     switch (event) {
-        // Button A: chuyển giữa ba chế độ đo
+        // Button A: cycle through the three measurement pages
         case AppEvent::BtnAClick:
             goToNextMeasurementPage();
             break;
 
-        // Button B: shortcut quay về đồng hồ
+        // Button B: shortcut back to the clock
         case AppEvent::BtnBClick:
             goToClockPage();
             break;
 
-        // Giữ nút A: tạm dừng còi khi đang báo động (xác nhận có chủ đích, không bấm nhầm)
+        // Hold button A: silence the alarm while alerting (deliberate acknowledgement, not an accidental press)
         case AppEvent::BtnAHold:
             if (alerts_ != nullptr && alerts_->acknowledge(lastUpdateMs_)) {
                 if (alarm_ != nullptr) {
@@ -103,7 +103,7 @@ void App::handleEvent(AppEvent event) {
             }
             break;
 
-        // Giữ nút B: dành cho chức năng sau
+        // Hold button B: reserved for a future feature
         case AppEvent::BtnBHold:
             break;
     }
@@ -201,7 +201,7 @@ AlertStatus App::alertStatus() const {
 }
 
 // ======================================================
-// Cảnh báo tại chỗ
+// On-device alerts
 // ======================================================
 
 void App::simulateVitals(const VitalSigns& vitals, const char* name) {
@@ -234,7 +234,7 @@ void App::updateAlerts(uint32_t nowMs, const HealthReading& reading) {
 
     const AlertStatus& after = alerts_->status();
 
-    // Vẽ lại ngay khi đổi mức hoặc còi bật/tắt, không chờ chu kỳ vẽ
+    // Redraw immediately when the level changes or the alarm turns on/off, without waiting for the draw cycle
     if (before.level != after.level || before.soundOn != after.soundOn) {
         state_.redrawRequested = true;
     }

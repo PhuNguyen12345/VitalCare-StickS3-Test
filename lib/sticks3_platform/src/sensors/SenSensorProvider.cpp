@@ -12,7 +12,7 @@ SenSensorProvider::SenSensorProvider(
       scl_(scl),
       resetPin_(resetPin),
       mfioPin_(mfioPin),
-      // Constructor nhận RESET trước, MFIO sau
+      // The constructor takes RESET first, then MFIO
       bioHub_(resetPin, mfioPin) {}
 
 bool SenSensorProvider::begin() {
@@ -34,7 +34,7 @@ bool SenSensorProvider::begin() {
 
     delay(100);
 
-    // Quan trọng: liên kết thư viện với bus Wire hiện tại
+    // Important: bind the library to the current Wire bus
     uint8_t beginResult = bioHub_.begin(
         bus_.wire(),
         resetPin_,

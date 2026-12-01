@@ -6,14 +6,14 @@
 #include "domain/MeasurementLog.h"
 
 struct LogStats {
-    uint16_t segmentCount = 0;  // Kể cả segment đang ghi
+    uint16_t segmentCount = 0;  // Including the segment being written
     uint32_t totalBytes = 0;
     uint32_t freeBytes = 0;
-    bool overflow = false;      // Đã phải xóa dữ liệu cũ chưa đồng bộ vì đầy bộ nhớ
+    bool overflow = false;      // Had to delete old unsynced data because storage was full
 };
 
-// Lưu bản ghi theo segment (file). Segment có id tăng dần;
-// segment đang ghi là segment mới nhất, các segment cũ hơn đã đóng.
+// Stores records in segments (files). Segment ids increase;
+// the segment being written is the newest, older segments are closed.
 class ILogRepository {
 public:
     virtual ~ILogRepository() = default;
@@ -21,13 +21,13 @@ public:
     virtual bool begin() = 0;
     virtual bool append(const LogRecord& record) = 0;
 
-    // Đóng segment đang ghi, bản ghi kế tiếp sẽ vào segment mới
+    // Closes the segment being written; the next record goes into a new segment
     virtual bool rotate() = 0;
 
-    // Segment đã đóng cũ nhất (không bao giờ trả về segment đang ghi)
+    // Oldest closed segment (never returns the segment being written)
     virtual bool oldestSegment(uint16_t& id, uint32_t& size) = 0;
 
-    // Trả về số byte đọc được
+    // Returns the number of bytes read
     virtual size_t readSegment(uint16_t id, uint32_t offset, uint8_t* buffer, size_t length) = 0;
 
     virtual bool deleteSegment(uint16_t id) = 0;

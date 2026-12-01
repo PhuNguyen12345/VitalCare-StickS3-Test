@@ -14,7 +14,7 @@ using Packet = std::vector<uint8_t>;
 // Fake
 // ======================================================
 
-// Repository trong bộ nhớ, cùng quy ước segment với LittleFsLogRepository
+// In-memory repository, same segment conventions as LittleFsLogRepository
 class FakeRepository : public ILogRepository {
 public:
     std::map<uint16_t, std::string> segments;
@@ -75,8 +75,8 @@ public:
 class FakeLink : public IConnectivity {
 public:
     bool connected = true;
-    size_t payloadSize = 20;  // MTU mặc định 23
-    int failEvery = 0;        // Mỗi failEvery lần gửi sync thì 1 lần "bộ đệm đầy"
+    size_t payloadSize = 20;  // Default MTU 23
+    int failEvery = 0;        // Every failEvery sync sends, one returns "buffer full"
     int sendAttempts = 0;
 
     std::vector<Packet> sync;
@@ -135,7 +135,7 @@ public:
 };
 
 // ======================================================
-// Tiện ích
+// Helpers
 // ======================================================
 
 struct Fixture {
@@ -172,7 +172,7 @@ struct ReceivedSegment {
     bool crcOk = false;
 };
 
-// Ghép các gói sync thành segment, giống việc app điện thoại sẽ làm
+// Reassembles sync packets into segments, as the phone app will do
 static std::vector<ReceivedSegment> collect(const std::vector<Packet>& packets, bool& done) {
     std::vector<ReceivedSegment> segments;
     ReceivedSegment current;
@@ -201,7 +201,7 @@ static std::vector<ReceivedSegment> collect(const std::vector<Packet>& packets, 
     return segments;
 }
 
-// Đợi gói SEGMENT_END mới nhất rồi ACK nó
+// Waits for the latest SEGMENT_END packet, then ACKs it
 static void runSyncWithAcks(Fixture& f, int maxSteps = 2000) {
     size_t acked = 0;
 
@@ -241,7 +241,7 @@ void test_full_sync_sends_all_segments_and_deletes_after_ack() {
     Fixture f;
     f.repo.addClosedSegment(csv(30));
     f.repo.addClosedSegment(csv(5));
-    f.repo.writeActive(csv(3));  // Segment đang ghi: SYNC_START phải đóng nó lại
+    f.repo.writeActive(csv(3));  // Segment being written: SYNC_START must close it
 
     f.link.command(ControlOp::SyncStart);
     runSyncWithAcks(f);
@@ -307,7 +307,7 @@ void test_disconnect_keeps_unacked_segment() {
     TEST_ASSERT_FALSE(f.sync.syncing());
     TEST_ASSERT_EQUAL(1, f.repo.segments.size());
 
-    // Kết nối lại: gửi lại segment từ đầu, đủ dữ liệu
+    // Reconnect: resend the segment from the start, complete
     f.link.connected = true;
     f.link.sync.clear();
     f.link.command(ControlOp::SyncStart);
@@ -325,10 +325,10 @@ void test_ack_timeout_keeps_segment() {
     f.repo.addClosedSegment(csv(2));
 
     f.link.command(ControlOp::SyncStart);
-    f.step(100);  // Gửi xong, đang chờ ACK
+    f.step(100);  // Sending done, waiting for ACK
     TEST_ASSERT_TRUE(f.sync.syncing());
 
-    f.step(1100);  // > 10 giây không ACK
+    f.step(1100);  // > 10 seconds without ACK
     TEST_ASSERT_FALSE(f.sync.syncing());
     TEST_ASSERT_EQUAL(1, f.repo.segments.size());
 }
@@ -363,14 +363,14 @@ void test_live_every_second_only_when_connected() {
     f.reading.temperatureC = 36.52f;
     f.reading.temperatureValid = true;
 
-    f.step(300);  // 3 giây
+    f.step(300);  // 3 seconds
     TEST_ASSERT_EQUAL(3, f.link.live.size());
 
     const Packet& p = f.link.live.back();
     TEST_ASSERT_EQUAL(LIVE_SIZE, p.size());
     TEST_ASSERT_EQUAL_UINT32(1761550000, u32(p, 0));
     TEST_ASSERT_EQUAL_INT16(3652, (int16_t)u16(p, 4));
-    // SEN chưa sẵn sàng, chưa gắn bộ ước tính nhiệt độ
+    // SEN not ready, no temperature estimator attached
     TEST_ASSERT_EQUAL_UINT8(
         LogFlags::BIO_INVALID | LogFlags::SPO2_INVALID | LogFlags::TEMP_UNSTABLE | LogFlags::TEMP_UNCALIBRATED,
         p[11]
@@ -397,7 +397,7 @@ void test_set_time_writes_rtc_and_timezone() {
     TEST_ASSERT_EQUAL_UINT32(1800000000, f.time.epochUtc());
     TEST_ASSERT_EQUAL_INT16(-300, f.time.tzMinutes());
 
-    // Status gửi ngay sau khi chỉnh giờ, chứa múi giờ mới
+    // Status sent right after setting the time, contains the new time zone
     const Packet& p = f.link.status.back();
     TEST_ASSERT_EQUAL_INT16(-300, (int16_t)u16(p, 7));
 }
@@ -409,7 +409,7 @@ void test_live_sends_raw_values_with_quality_flags() {
     f.reading.fingerStatus = 3;
     f.reading.heartRate = 62;
     f.reading.confidence = 98;
-    f.reading.spo2 = 0;  // Chưa tính xong SpO2
+    f.reading.spo2 = 0;  // SpO2 not computed yet
 
     f.step(100);
 
@@ -422,7 +422,7 @@ void test_live_sends_raw_values_with_quality_flags() {
     );
 }
 
-// Bộ ước tính đã ổn định ở da 34.17 °C (cấp mẫu mỗi 10 giây trong 4 phút)
+// Estimator stable at skin 34.17 °C (sample every 10 seconds for 4 minutes)
 static void warmUp(BodyTemperatureEstimator& estimator) {
     HealthReading skin;
     skin.temperatureValid = true;
@@ -446,7 +446,7 @@ void test_live_carries_body_temperature() {
 
     const Packet& p = f.link.live.back();
     TEST_ASSERT_EQUAL_INT16(3417, (int16_t)u16(p, 4));
-    TEST_ASSERT_EQUAL_INT16(3637, (int16_t)u16(p, 14));  // 34.17 + 2.2 mặc định
+    TEST_ASSERT_EQUAL_INT16(3637, (int16_t)u16(p, 14));  // 34.17 + 2.2 default
     TEST_ASSERT_EQUAL_UINT8(0, p[11] & LogFlags::TEMP_UNSTABLE);
     TEST_ASSERT_NOT_EQUAL(0, p[11] & LogFlags::TEMP_UNCALIBRATED);
 }
@@ -459,7 +459,7 @@ void test_calibrate_command_sets_offset_and_status_flag() {
 
     ControlCommand command;
     command.op = ControlOp::CalibrateTemp;
-    command.valueX100 = 3640;  // Nhiệt kế đo miệng 36.40 °C
+    command.valueX100 = 3640;  // Oral thermometer 36.40 °C
     f.link.commands.push_back(command);
     f.step();
 
@@ -469,7 +469,7 @@ void test_calibrate_command_sets_offset_and_status_flag() {
     const Packet& status = f.link.status.back();
     TEST_ASSERT_NOT_EQUAL(0, status[1] & StatusFlags::TEMP_CALIBRATED);
 
-    // Về độ lệch mặc định
+    // Back to the default offset
     command.op = ControlOp::SetTempOffset;
     command.valueX100 = BleProtocol::TEMP_INVALID;
     f.link.commands.push_back(command);

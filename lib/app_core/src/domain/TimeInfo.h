@@ -10,16 +10,16 @@ struct TimeInfo {
     uint8_t minute = 0;
     uint8_t second = 0;
 
-    // Đọc được RTC
+    // RTC was read successfully
     bool valid = false;
 
-    // Giờ đáng tin để đóng dấu bản ghi (RTC không mất nguồn, đã được chỉnh giờ)
+    // Time is reliable for timestamping records (RTC never lost power, time has been set)
     bool reliable = false;
 };
 
 // ======================================================
-// Chuyển đổi epoch (giây từ 1970-01-01 00:00:00)
-// Thuật toán days_from_civil / civil_from_days của Howard Hinnant
+// Epoch conversion (seconds since 1970-01-01 00:00:00)
+// Howard Hinnant's days_from_civil / civil_from_days algorithms
 // ======================================================
 
 inline int32_t daysFromCivil(int32_t year, uint32_t month, uint32_t day) {
@@ -61,7 +61,7 @@ inline TimeInfo fromEpoch(uint32_t epoch) {
     return time;
 }
 
-// 0 = Chủ nhật ... 6 = Thứ bảy (1970-01-01 là thứ năm)
+// 0 = Sunday ... 6 = Saturday (1970-01-01 was a Thursday)
 inline uint8_t weekdayFromEpoch(uint32_t epoch) {
     return (uint8_t)((epoch / 86400u + 4) % 7);
 }

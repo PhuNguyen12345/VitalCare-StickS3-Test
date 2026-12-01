@@ -51,14 +51,14 @@ void test_parse_rejects_header_and_garbage() {
     LogRecord parsed;
     TEST_ASSERT_FALSE(parseCsvLine(LOG_CSV_HEADER, parsed));
     TEST_ASSERT_FALSE(parseCsvLine("ts,t100,tb100,hr,spo2,conf,flags\n", parsed));
-    TEST_ASSERT_FALSE(parseCsvLine("1,2,3,4,5,6\n", parsed));  // Dòng định dạng v2 (6 cột)
+    TEST_ASSERT_FALSE(parseCsvLine("1,2,3,4,5,6\n", parsed));  // v2 format line (6 columns)
     TEST_ASSERT_FALSE(parseCsvLine("1,2,3", parsed));
     TEST_ASSERT_FALSE(parseCsvLine("1,2,3,4,5,x", parsed));
     TEST_ASSERT_FALSE(parseCsvLine("", parsed));
     TEST_ASSERT_TRUE(parseCsvLine("1,2,3,4,5,6,7\r\n", parsed));
 }
 
-// Dòng tên cột phải có đúng 6 cột như dòng dữ liệu
+// The header line must have exactly 6 columns like the data lines
 void test_header_columns_match_record_columns() {
     const char* columns = strchr(LOG_CSV_HEADER, '\n') + 1;
     TEST_ASSERT_EQUAL_STRING("ts,t100,tb100,hr,spo2,conf,flags\n", columns);

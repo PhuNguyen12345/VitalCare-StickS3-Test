@@ -3,7 +3,7 @@
 #include "services/MeasurementService.h"
 
 // ======================================================
-// Cảm biến giả: trả kết quả theo cờ ok, đếm số lần đọc
+// Fake sensor: returns results based on the ok flag, counts reads
 // ======================================================
 
 class FakeSensor : public ISensorProvider {
@@ -25,7 +25,7 @@ public:
 void setUp() {}
 void tearDown() {}
 
-// Chạy update mỗi 100 ms từ fromMs tới toMs
+// Runs update every 100 ms from fromMs to toMs
 static void runUntil(MeasurementService& service, uint32_t fromMs, uint32_t toMs) {
     for (uint32_t now = fromMs; now <= toMs; now += 100) {
         service.update(now);
@@ -40,7 +40,7 @@ void test_healthy_sensor_keeps_its_interval() {
 
     runUntil(service, 100, 10000);
 
-    // Lần đọc trong begin + 10 lần theo chu kỳ 1 giây
+    // One read in begin + 10 reads on the 1-second period
     TEST_ASSERT_EQUAL_INT(11, sensor.reads);
     TEST_ASSERT_EQUAL_UINT32(1000, service.currentIntervalMs(0));
 }
@@ -54,7 +54,7 @@ void test_failing_sensor_backs_off() {
 
     runUntil(service, 100, 30000);
 
-    // 3 lần lỗi đầu theo chu kỳ 1 giây (0, 1s, 2s), sau đó mỗi 10 giây (12s, 22s)
+    // First 3 failures on the 1-second period (0, 1s, 2s), then every 10 seconds (12s, 22s)
     TEST_ASSERT_EQUAL_INT(5, sensor.reads);
     TEST_ASSERT_EQUAL_UINT32(MeasurementService::RETRY_INTERVAL_MS, service.currentIntervalMs(0));
 }
@@ -69,7 +69,7 @@ void test_recovered_sensor_returns_to_normal_interval() {
     runUntil(service, 100, 3000);
     TEST_ASSERT_EQUAL_UINT32(MeasurementService::RETRY_INTERVAL_MS, service.currentIntervalMs(0));
 
-    // Cảm biến được nối lại: lần thử kế tiếp thành công thì về chu kỳ cũ
+    // Sensor reconnected: the next successful attempt returns to the normal period
     sensor.ok = true;
     runUntil(service, 3100, 12000);
 

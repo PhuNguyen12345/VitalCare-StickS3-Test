@@ -7,7 +7,7 @@
 #include "domain/TimeInfo.h"
 #include "services/AlertService.h"
 
-// Snapshot dữ liệu để UI vẽ một frame
+// Data snapshot for the UI to draw one frame
 struct AppViewModel {
     ScreenPage page = ScreenPage::Clock;
     TimeInfo time;
@@ -16,6 +16,6 @@ struct AppViewModel {
     DeviceStatus status;
     AlertStatus alert;
 
-    // Chỉ số của bộ cảnh báo đang được giả lập qua Serial (devtools)
+    // Alert engine vitals are being simulated over Serial (devtools)
     bool vitalsSimulated = false;
 };

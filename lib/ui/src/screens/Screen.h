@@ -10,12 +10,12 @@ class Screen {
 public:
     virtual ~Screen() = default;
 
-    // Tên trang, dùng cho tên file ảnh chụp
+    // Page name, used for screenshot file names
     virtual const char* name() const = 0;
     virtual void draw(M5Canvas& canvas, const AppViewModel& model) = 0;
 
 protected:
-    // Hàng trên cùng của mọi trang: tiêu đề bên trái, Bluetooth và pin bên phải
+    // Top row of every page: title on the left, Bluetooth and battery on the right
     static void drawHeader(
         M5Canvas& canvas,
         const char* title,
@@ -82,7 +82,7 @@ private:
     static constexpr int32_t HEADER_TEXT_Y = 6;
     static constexpr int32_t HEADER_CENTER_Y = 11;
 
-    // Vẽ từ phải sang trái, trả về mép trái của cụm pin
+    // Draws right to left, returns the left edge of the battery group
     static int32_t drawBattery(
         M5Canvas& canvas,
         const DeviceStatus& status,
@@ -138,7 +138,7 @@ private:
             const int32_t innerWidth = BODY_WIDTH - 4;
             int32_t fillWidth = innerWidth * status.batteryLevel / 100;
 
-            // Còn pin thì luôn có ít nhất một vạch
+            // Always at least one bar while there is battery left
             if (status.batteryLevel > 0 && fillWidth == 0) {
                 fillWidth = 1;
             }
@@ -153,7 +153,7 @@ private:
         return bodyX;
     }
 
-    // Tia sét đè lên thân pin, có viền nền để đọc được trên phần đã tô
+    // Lightning bolt over the battery body, with a background outline so it is readable over the filled part
     static void drawChargingBolt(M5Canvas& canvas, int32_t x, int32_t y) {
         canvas.fillRect(x - 3, y - 3, 7, 7, Theme::BACKGROUND);
         canvas.drawLine(x + 1, y - 3, x - 2, y + 0, TFT_YELLOW);
@@ -161,7 +161,7 @@ private:
         canvas.drawLine(x + 2, y + 0, x - 1, y + 3, TFT_YELLOW);
     }
 
-    // Ký hiệu Bluetooth, cao 11 px
+    // Bluetooth symbol, 11 px tall
     static void drawBluetooth(M5Canvas& canvas, uint16_t color, int32_t x) {
         const int32_t top = HEADER_CENTER_Y - 5;
         const int32_t bottom = HEADER_CENTER_Y + 5;

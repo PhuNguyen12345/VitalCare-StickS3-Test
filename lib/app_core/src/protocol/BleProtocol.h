@@ -4,17 +4,17 @@
 #include <stdint.h>
 
 // ======================================================
-// Giao thức BLE giữa thiết bị và app điện thoại
-// Mọi số nguyên đều little-endian. Chi tiết: docs/BLE_PROTOCOL.md
+// BLE protocol between the device and the phone app
+// All integers are little-endian. Details: docs/BLE_PROTOCOL.md
 // ======================================================
 
 namespace BleProtocol {
 
-// v2: live mang nhiệt độ cơ thể ở byte 14, thêm lệnh hiệu chuẩn nhiệt độ
+// v2: live carries body temperature in byte 14, adds temperature calibration commands
 constexpr uint8_t VERSION = 2;
 
 // ------------------------------------------------------
-// live (READ, NOTIFY) — 16 byte, mỗi giây
+// live (READ, NOTIFY) — 16 bytes, every second
 // u32 epochUtc | i16 skinTemp×100 | u16 hr | u8 spo2 | u8 conf
 // | u8 fingerStatus | u8 flags | u16 seq | i16 bodyTemp×100
 // ------------------------------------------------------
@@ -37,7 +37,7 @@ struct LiveSample {
 size_t encodeLive(const LiveSample& sample, uint8_t* out);
 
 // ------------------------------------------------------
-// status (READ, NOTIFY) — 19 byte
+// status (READ, NOTIFY) — 19 bytes
 // u8 version | u8 flags | u8 battery% | u32 epochUtc | i16 tzMinutes
 // | u16 pendingSegments | u32 pendingBytes | u32 fsFreeBytes
 // ------------------------------------------------------
@@ -72,9 +72,9 @@ size_t encodeStatus(const StatusPacket& status, uint8_t* out);
 // ------------------------------------------------------
 
 enum class SyncType : uint8_t {
-    Data = 0,        // payload: byte CSV
+    Data = 0,        // payload: CSV bytes
     SegmentEnd = 1,  // payload: u32 totalBytes | u32 crc32
-    SyncDone = 2     // không có payload
+    SyncDone = 2     // no payload
 };
 
 constexpr size_t SYNC_HEADER_SIZE = 5;
@@ -100,8 +100,8 @@ enum class ControlOp : uint8_t {
     SyncAck = 0x03,    // u16 segmentId
     SyncAbort = 0x04,
     ClearLog = 0x05,
-    SetTempOffset = 0x06,  // i16 offset×100 (-32768 = về độ lệch mặc định)
-    CalibrateTemp = 0x07   // i16 nhiệt độ tham chiếu×100 (nhiệt kế đo miệng)
+    SetTempOffset = 0x06,  // i16 offset×100 (-32768 = reset to the default offset)
+    CalibrateTemp = 0x07   // i16 reference temperature×100 (oral thermometer)
 };
 
 struct ControlCommand {
@@ -114,7 +114,7 @@ struct ControlCommand {
 
 bool decodeControl(const uint8_t* data, size_t length, ControlCommand& out);
 
-// CRC32 chuẩn (giống zlib.crc32), dùng để kiểm tra segment
+// Standard CRC32 (same as zlib.crc32), used to verify segments
 uint32_t crc32Update(uint32_t crc, const uint8_t* data, size_t length);
 
 }  // namespace BleProtocol
