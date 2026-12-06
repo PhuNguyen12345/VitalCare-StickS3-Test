@@ -40,8 +40,8 @@ Chi tiết trong [STRUCTURE.md](STRUCTURE.md).
 |---|---|
 | `lib/app_core` | Logic thuần, **không include Arduino**, test được trên máy tính. Chứa `domain/`, `ports/` (các interface `I*`), `services/`, `protocol/BleProtocol` |
 | `lib/sticks3_platform` | Driver phần cứng: board, I2C, cảm biến, RTC, LittleFS, NVS, BLE (NimBLE-Arduino 2.x) |
-| `lib/ui` | `UiController`, các screen vẽ bằng `M5Canvas`. Hiện có 4 trang: Clock, Temperature, HeartRate, SpO2 |
-| `lib/devtools` | Mirror màn hình và nút ảo qua Serial, dòng `@DATA`. Bật/tắt bằng `VC_ENABLE_DEVTOOLS` |
+| `lib/ui` | `UiController`, các screen vẽ bằng `M5Canvas`. Hiện có 4 trang: Clock, Temperature, HeartRate, SpO2; thêm `AlertScreen` hiện đè lên khi CRITICAL và viền hổ phách khi WARNING |
+| `lib/devtools` | Mirror màn hình và nút ảo qua Serial, dòng `@DATA`, giả lập chỉ số cho cảnh báo (`VitalsPresets.h`). Bật/tắt bằng `VC_ENABLE_DEVTOOLS` |
 
 [src/main.cpp](src/main.cpp) chỉ là nơi lắp ráp các thành phần.
 
@@ -59,8 +59,27 @@ Chi tiết trong [STRUCTURE.md](STRUCTURE.md).
 
 .venv/bin/python tools/vc_simulator.py          # mirror màn hình + nút A/B ảo (tắt Serial Monitor trước)
 .venv/bin/python tools/canvas_capture.py        # Serial monitor + chụp PNG
-.venv/bin/python tools/ble_client.py scan|status|live|settime|sync|selftest
+.venv/bin/python tools/ble_client.py scan|status|live|settime|sync|calibrate|setoffset|resetoffset|selftest
+.venv/bin/python tools/ble_client.py live --csv <file>   # ghi mỗi gói live một dòng, tự kết nối lại
+.venv/bin/python tools/plot_temperature.py ...          # biểu đồ thí nghiệm làm ấm (docs/experiments)
+.venv/bin/python tools/plot_selfheat.py ...             # biểu đồ thí nghiệm tự sinh nhiệt A1
 ```
+
+## Tài liệu
+
+| File | Nội dung |
+|---|---|
+| [docs/PLAN_POWER_AND_MODES.md](docs/PLAN_POWER_AND_MODES.md) | Kế hoạch pin, chế độ hoạt động, chuẩn hóa nhiệt độ (mục 6), cảnh báo NEWS2 (mục 7), câu hỏi còn mở |
+| [docs/BLE_PROTOCOL.md](docs/BLE_PROTOCOL.md) | Giao thức BLE cho nhóm app Flutter |
+| [docs/HARDWARE.md](docs/HARDWARE.md) | Linh kiện, cấu tạo tầng, sơ đồ chân (hình SVG trong `docs/hardware/`) |
+| [docs/ALERT_MECHANISM.md](docs/ALERT_MECHANISM.md) | Phân tích cơ chế cảnh báo của **firmware thiết bị prototype 2.8 inch** (nhánh khác, không phải repo này); nguồn tham khảo cho mục 7 của PLAN |
+| [docs/CPP_DICTIONARY.md](docs/CPP_DICTIONARY.md) | Từ điển C++ dùng trong project, ví dụ lấy từ code thật, có so sánh với Java |
+| [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md) | Kịch bản video giới thiệu sản phẩm |
+| `docs/experiments/` | Dữ liệu và biểu đồ thí nghiệm nhiệt độ 14/11 (làm ấm A2, tự sinh nhiệt A1) |
+| `docs/temperature_calibration.csv`, `docs/oral_readings.csv` | Số đo nhiệt kế miệng dùng để hiệu chuẩn |
+
+- Ảnh chụp thiết bị (`docs/anh_*.jpg|webp|png`) dùng cho mục "Ảnh tham khảo" của `HARDWARE.md` và cho `VIDEO_SCRIPT.md`.
+- Tài liệu kiểm thử **5.6 IoT Test** (xlsx, bản v1.2 có 2 workflow `IoT_Test` và `Device_Test`) **không lưu trong repo**: người dùng đã chủ động dọn khỏi `docs/` ở commit `9e41413`.
 
 ## Quyết định đã chốt
 
@@ -116,7 +135,7 @@ Chi tiết trong [STRUCTURE.md](STRUCTURE.md).
 
 Plan chi tiết và câu hỏi còn mở: [docs/PLAN_POWER_AND_MODES.md](docs/PLAN_POWER_AND_MODES.md).
 
-- **Đã xong:** refactor theo STRUCTURE.md, simulator, BLE realtime + batch (đã chạy thật trên thiết bị), quy tắc đánh giá mẫu, nhiệt độ cơ thể ước tính A3–A5 (CSV `#v3`, giao thức v2; đã đo thử trên thiết bị, kết quả gần với nhiệt kế và được chấp nhận), header pin + Bluetooth trên mọi trang (**chưa chạy thử trên thiết bị**).
+- **Đã xong:** refactor theo STRUCTURE.md, simulator, BLE realtime + batch (đã chạy thật trên thiết bị), quy tắc đánh giá mẫu, nhiệt độ cơ thể ước tính A3–A5 (CSV `#v3`, giao thức v2; đã đo thử trên thiết bị, kết quả gần với nhiệt kế và được chấp nhận), header pin + Bluetooth trên mọi trang (đã hiển thị đúng trên thiết bị).
 - **Đang làm — bước 0, chuẩn hóa nhiệt độ cơ thể:**
   - **Đã làm A1 và một phần A2 (14/11):**
     - Dữ liệu và biểu đồ nằm trong `docs/experiments/`; công cụ vẽ là `tools/plot_temperature.py` và `tools/plot_selfheat.py`.
@@ -126,8 +145,11 @@ Plan chi tiết và câu hỏi còn mở: [docs/PLAN_POWER_AND_MODES.md](docs/PL
     - Làm mượt số tạm thời (dao động khoảng ±0,4 °C).
     - Đo đường cong A2 từ lúc thiết bị nguội, không bật live.
   - Đã có nhiệt kế điện tử đo miệng. Mốc tham chiếu: **nhiệt độ miệng, trung bình 36,57 °C** (Geneva 2019). Số đo hiệu chuẩn ghi trong [docs/temperature_calibration.csv](docs/temperature_calibration.csv); độ lệch tạm thời (miệng − cổ tay) khoảng **2,2 °C**, từ 2 lần đo khi cảm biến **đã cân bằng nhiệt**. Chỉ dùng các dòng ghi chú `da can bang`.
-- **Cảnh báo giai đoạn 1 (26/11):** code xong, test native pass. Đã chạy thử còi trên thiết bị; các bước còn lại của kịch bản test (tạm tắt, kêu lại, thoát, mất tín hiệu, `live` vẫn đều khi còi kêu) chưa ghi nhận kết quả. Giai đoạn 2 (giao thức v3: characteristic `alert`, `ACK_ALERT`, CSV `#v4`) và giai đoạn D "nền cá nhân" cho nhiệt độ: xem PLAN.
-- **Sau đó:** đo dòng tiêu thụ, rồi ngủ sâu + đo định kỳ + cửa sổ BLE; phiên live bằng nút bấm; cảnh báo; định danh thiết bị.
+- **Cảnh báo giai đoạn 1 (26/11, commit `f0009d1`):** code xong, 102 test native pass. Đã chạy thử còi trên thiết bị; các bước còn lại của kịch bản test (tạm tắt, kêu lại, thoát, mất tín hiệu, `live` vẫn đều khi còi kêu) chưa ghi nhận kết quả. Giai đoạn 2 (giao thức v3: characteristic `alert`, `ACK_ALERT`, CSV `#v4`) và giai đoạn D "nền cá nhân" cho nhiệt độ: xem PLAN.
+- **Comment trong code đã chuyển sang tiếng Anh** (01/12, commit `9e41413`). Tài liệu trong `docs/` vẫn viết tiếng Việt.
+- **Kiểm thử theo tài liệu 5.6 IoT Test v1.2:** Round 1 của workflow `Device_Test` (19 test case `ST-DEV-001..019`) **chưa chạy**. Workflow `IoT_Test` cần điện thoại Android có app Flutter. Các câu hỏi gửi BA (tên màn hình app, cách đánh dấu nhiệt độ tạm thời, chức năng hiệu chuẩn trên app, có giữ sheet Dictionary) chưa có trả lời.
+- **Đang ôn giải thích code để viết báo cáo:** đã xong kiến trúc (Ports & Adapters, vòng lặp không chặn, hành trình một mẫu đo) và thuật toán nhiệt độ cơ thể (định luật Newton: T∞ = T + τ·dT/dt, hồi quy tuyến tính). Còn lại: lưu trữ LittleFS, BLE phần 2 (`BleProtocol`, CRC-32), `AlertService`, chiến lược kiểm thử, giao thức mirror của simulator.
+- **Sau đó:** đo dòng tiêu thụ, rồi ngủ sâu + đo định kỳ + cửa sổ BLE; phiên live bằng nút bấm; cảnh báo giai đoạn 2; định danh thiết bị.
 - **Đang chờ nhóm quyết định:** chu kỳ đo, nút SOS, chu kỳ đo thích ứng, phát hiện té ngã bằng IMU.
 
 ## Quy ước làm việc
