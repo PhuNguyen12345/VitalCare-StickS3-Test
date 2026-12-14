@@ -35,7 +35,7 @@ void UiController::render(const AppViewModel& model) {
 
     // WARNING: on-screen only, no sound
     if (model.alert.level == AlertLevel::Warning) {
-        drawWarningOverlay(model.alert, model.vitalsSimulated);
+        drawWarningOverlay(model.alert, model.vitalsSimulated && !model.vitalsReported);
     }
 
     present(screen.name());

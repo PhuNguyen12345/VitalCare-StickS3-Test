@@ -14,6 +14,7 @@ Dòng số liệu (text, mỗi giây):
 
 import glob
 import struct
+import sys
 import zlib
 from dataclasses import dataclass
 
@@ -53,7 +54,13 @@ class Frame:
 
 
 def find_ports():
-    """Các cổng USB CDC có thể là M5StickS3 (macOS / Linux)."""
+    """Các cổng USB CDC có thể là M5StickS3 (macOS / Linux / Windows)."""
+    if sys.platform == "win32":
+        from serial.tools import list_ports
+
+        # Windows đặt tên cổng là COMx: lọc theo VID USB nội của ESP32-S3 (Espressif 0x303A)
+        return sorted(port.device for port in list_ports.comports() if port.vid == 0x303A)
+
     return sorted(glob.glob("/dev/cu.usbmodem*") + glob.glob("/dev/ttyACM*"))
 
 

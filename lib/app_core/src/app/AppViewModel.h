@@ -18,4 +18,6 @@ struct AppViewModel {
 
     // Alert engine vitals are being simulated over Serial (devtools)
     bool vitalsSimulated = false;
+    // ...and reported as real readings (live packet, CSV, ALERT flag) instead of SIM on the device only
+    bool vitalsReported = false;
 };

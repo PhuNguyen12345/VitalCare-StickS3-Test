@@ -58,6 +58,11 @@ void App::update(uint32_t nowMs) {
         temperatureEstimator_->update(nowMs, reading);
     }
 
+    // Reported simulation: the simulated pulse and SpO2 replace the sensor's for everything downstream
+    // (live packet, CSV log), so the app and server receive them as real readings with the ALERT flag.
+    // The temperature estimator above still learns from the real sensor.
+    reading = withSimulatedVitals(reading);
+
     updateAlerts(nowMs, reading);
 
     if (logService_ != nullptr && timeService_ != nullptr) {
@@ -67,7 +72,7 @@ void App::update(uint32_t nowMs) {
             bodyTemperature(),
             timeService_->epochUtc(),
             timeService_->time().reliable,
-            alertStatus().critical()
+            alertReported()
         );
     }
 
@@ -124,13 +129,14 @@ AppViewModel App::viewModel() const {
     }
 
     if (measurementService_ != nullptr) {
-        model.reading = measurementService_->reading();
+        model.reading = withSimulatedVitals(measurementService_->reading());
     }
 
     model.status = deviceStatus();
     model.bodyTemperature = bodyTemperature();
     model.alert = alertStatus();
     model.vitalsSimulated = simulating_;
+    model.vitalsReported = vitalsReported();
 
     return model;
 }
@@ -148,7 +154,7 @@ DeviceStatus App::deviceStatus() const {
 
     status.batteryLevel = batteryLevel_;
     status.charging = charging_;
-    status.alertActive = alertStatus().critical();
+    status.alertActive = alertReported();
 
     if (syncService_ != nullptr) {
         status.bleConnected = syncService_->connected();
@@ -204,18 +210,53 @@ AlertStatus App::alertStatus() const {
 // On-device alerts
 // ======================================================
 
-void App::simulateVitals(const VitalSigns& vitals, const char* name) {
+void App::simulateVitals(const VitalSigns& vitals, const char* name, bool reported) {
     simulating_ = true;
+    simulationReported_ = reported;
     simulatedVitals_ = vitals;
     state_.redrawRequested = true;
 
-    char message[64];
-    snprintf(message, sizeof(message), "Sim: alert vitals = %s", name);
+    char message[96];
+    snprintf(
+        message,
+        sizeof(message),
+        "Sim: %s vitals = %s",
+        reported ? "REAL (live + CSV + ALERT)" : "SIM (device only)",
+        name
+    );
     log(message);
+}
+
+bool App::alertReported() const {
+    return alertStatus().critical() && !(simulating_ && !simulationReported_);
+}
+
+HealthReading App::withSimulatedVitals(HealthReading reading) const {
+    if (!simulating_ || !simulationReported_) {
+        return reading;
+    }
+
+    // A preset without pulse/SpO2 (signal lost) reads as no finger on the sensor
+    if (simulatedVitals_.heartRateValid) {
+        reading.heartRate = simulatedVitals_.heartRate;
+        reading.spo2 = simulatedVitals_.spo2Valid ? simulatedVitals_.spo2 : 0;
+        reading.confidence = 99;
+        reading.fingerStatus = 3;
+        reading.bioValid = true;
+    } else {
+        reading.heartRate = 0;
+        reading.spo2 = 0;
+        reading.confidence = 0;
+        reading.fingerStatus = 0;
+        reading.bioValid = false;
+    }
+
+    return reading;
 }
 
 void App::stopVitalsSimulation() {
     simulating_ = false;
+    simulationReported_ = false;
     state_.redrawRequested = true;
     log("Sim: off, using real readings");
 }

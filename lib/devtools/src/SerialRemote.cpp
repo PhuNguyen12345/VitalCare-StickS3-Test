@@ -60,12 +60,28 @@ bool SerialRemote::poll(AppEvent& out) {
                 }
                 break;
 
-            default:
-                // Simulated vitals for the alert engine
-                if (command >= '0' && command <= '9' && simulationHandler_ != nullptr) {
-                    simulationHandler_(command);
+            default: {
+                if (simulationHandler_ == nullptr) {
+                    break;
+                }
+
+                // SIM scenarios: the digit itself
+                if (command >= '0' && command <= '9') {
+                    simulationHandler_(command, false);
+                    break;
+                }
+
+                // Reported scenarios: Shift + digit on a US keyboard
+                static const char SHIFTED_DIGITS[] = "!@#$%^&*";
+
+                for (int i = 0; SHIFTED_DIGITS[i] != '\0'; i++) {
+                    if (command == SHIFTED_DIGITS[i]) {
+                        simulationHandler_((char)('1' + i), true);
+                        break;
+                    }
                 }
                 break;
+            }
         }
     }
 

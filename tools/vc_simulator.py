@@ -176,7 +176,8 @@ class SimulatorApp:
         ("mirror", "Mirror"),
     ]
 
-    # Phím gửi qua Serial và tên nút, khớp với VitalsPresets.h
+    # Tab "Mẫu (SIM)": phím gửi qua Serial và tên nút, khớp với VitalsPresets.h.
+    # Chỉ cảnh báo trên thiết bị (màn hình ghi SIM); gói live và CSV giữ số thật, không có cờ ALERT
     ALERT_PRESETS = [
         ("0", "Tắt giả lập"),
         ("1", "Bình thường"),
@@ -188,6 +189,21 @@ class SimulatorApp:
         ("7", "Xấu đi EWS 6"),
         ("8", "Mất tín hiệu"),
     ]
+
+    # Tab "Thực tế": cùng các mẫu, gửi bằng Shift + số. Mạch/SpO2 giả lập thay số cảm biến trong gói live
+    # và CSV (lưu vào segment), kèm cờ ALERT thật: app và máy chủ nhận như số đo thật, có thể gọi khẩn.
+    # Nhiệt độ vẫn là số thật, nên chỉ giữ các mẫu dựa trên mạch/SpO2
+    REAL_ALERT_PRESETS = [
+        ("0", "Tắt giả lập"),
+        ("!", "Bình thường"),
+        ("#", "SpO2 90 (8 s)"),
+        ("$", "SpO2 84 (ngay)"),
+        ("&", "HR135 SpO2 90"),
+        ("*", "Mất tín hiệu"),
+    ]
+
+    # Giá trị sim= trong @DATA
+    SIM_MODES = {"0": "Tắt", "1": "SIM (chỉ thiết bị)", "2": "THỰC TẾ (live + CSV + ALERT)"}
 
     def __init__(self, root, args):
         self.root = root
@@ -330,10 +346,56 @@ class SimulatorApp:
 
         panel.columnconfigure(len(headings) - 1, weight=1)
 
-    def _build_side_panel(self):
-        side = ttk.Frame(self.root)
-        side.grid(row=0, column=1, rowspan=2, padx=(0, 12), pady=12, sticky="nsew")
+    def _build_scroll_area(self):
+        """Cột bên phải có thanh trượt dọc: màn hình thấp vẫn xem được các nút phía dưới."""
+        container = ttk.Frame(self.root)
+        container.grid(row=0, column=1, rowspan=2, padx=(0, 12), pady=12, sticky="nsew")
         self.root.columnconfigure(1, weight=1)
+
+        canvas = tk.Canvas(container, highlightthickness=0, borderwidth=0)
+        scrollbar = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+        side = ttk.Frame(canvas)
+        window = canvas.create_window((0, 0), window=side, anchor="nw")
+
+        # Vùng cuộn theo chiều cao nội dung; nội dung rộng theo khung
+        side.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(window, width=event.width))
+
+        def on_wheel(event):
+            # Log Serial tự cuộn riêng
+            if isinstance(event.widget, tk.Text):
+                return
+            if event.num == 4:
+                step = -1
+            elif event.num == 5:
+                step = 1
+            else:
+                # Windows: bội số 120; macOS: số nhỏ
+                step = -int(event.delta / 120) if abs(event.delta) >= 120 else -event.delta
+            canvas.yview_scroll(step, "units")
+
+        # Chỉ cuộn khi chuột nằm trên cột bên phải
+        def bind_wheel(_event):
+            canvas.bind_all("<MouseWheel>", on_wheel)
+            canvas.bind_all("<Button-4>", on_wheel)
+            canvas.bind_all("<Button-5>", on_wheel)
+
+        def unbind_wheel(_event):
+            canvas.unbind_all("<MouseWheel>")
+            canvas.unbind_all("<Button-4>")
+            canvas.unbind_all("<Button-5>")
+
+        container.bind("<Enter>", bind_wheel)
+        container.bind("<Leave>", unbind_wheel)
+
+        return side
+
+    def _build_side_panel(self):
+        side = self._build_scroll_area()
         self.root.rowconfigure(1, weight=1)
 
         # Kết nối
@@ -369,20 +431,29 @@ class SimulatorApp:
         ttk.Button(tools, text="Capture PNG", command=self.capture_png).pack(side="left")
         ttk.Button(tools, text="Test pattern", command=lambda: self.send_command("t")).pack(side="left", padx=6)
 
-        # Giả lập chỉ số cho bộ cảnh báo (lib/devtools/src/VitalsPresets.h).
-        # Chỉ ảnh hưởng cảnh báo; màn hình đo, gói live và CSV vẫn dùng số thật
+        # Giả lập chỉ số (lib/devtools/src/VitalsPresets.h), hai tab:
+        #   Mẫu (SIM): chỉ cảnh báo trên thiết bị, không lưu vào segment
+        #   Thực tế:   số giả lập đi vào gói live và CSV kèm cờ ALERT thật, để test cuộc gọi cảnh báo
         alert_sim = ttk.LabelFrame(side, text="Giả lập cảnh báo")
         alert_sim.pack(fill="x", pady=(10, 0))
 
-        for index, (key, title) in enumerate(self.ALERT_PRESETS):
-            ttk.Button(
-                alert_sim,
-                text=f"{key}: {title}",
-                command=lambda key=key: self.send_command(key),
-            ).grid(row=index // 3, column=index % 3, sticky="ew", padx=2, pady=2)
+        tabs = ttk.Notebook(alert_sim)
+        tabs.pack(fill="x", padx=4, pady=4)
 
-        for column in range(3):
-            alert_sim.columnconfigure(column, weight=1)
+        self._build_preset_tab(
+            tabs,
+            "Mẫu (SIM)",
+            "Chỉ cảnh báo trên thiết bị, màn hình ghi SIM. Không lưu vào segment, không gửi lên app.",
+            self.ALERT_PRESETS,
+        )
+        self._build_preset_tab(
+            tabs,
+            "Thực tế (ALERT)",
+            "Số giả lập vào gói live + CSV (lưu segment) kèm cờ ALERT thật: app/máy chủ nhận như "
+            "số đo thật, có thể gọi khẩn. Chỉ dùng với bệnh nhân demo.",
+            self.REAL_ALERT_PRESETS,
+            warning=True,
+        )
 
         # Log
         log_frame = ttk.LabelFrame(side, text="Log Serial")
@@ -393,6 +464,29 @@ class SimulatorApp:
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
+
+    def _build_preset_tab(self, tabs, title, note, presets, warning=False):
+        tab = ttk.Frame(tabs)
+        tabs.add(tab, text=title)
+
+        tk.Label(
+            tab,
+            text=note,
+            anchor="w",
+            justify="left",
+            wraplength=420,
+            fg=ERROR_COLOR if warning else self.default_fg,
+        ).grid(row=0, column=0, columnspan=3, sticky="ew", padx=2, pady=(4, 2))
+
+        for index, (key, label) in enumerate(presets):
+            ttk.Button(
+                tab,
+                text=f"{key}: {label}",
+                command=lambda key=key: self.send_command(key),
+            ).grid(row=1 + index // 3, column=index % 3, sticky="ew", padx=2, pady=2)
+
+        for column in range(3):
+            tab.columnconfigure(column, weight=1)
 
     def _build_status_bar(self):
         self.status_var = tk.StringVar(value="Chưa kết nối")
@@ -564,6 +658,8 @@ class SimulatorApp:
     def update_data_panel(self, values):
         for key, label in self.data_labels.items():
             value = values.get(key, "—")
+            if key == "sim":
+                value = self.SIM_MODES.get(value, value)
             is_error = value == "err" or (key in ("sen", "mirror") and value == "0")
             label.configure(text=value, fg=ERROR_COLOR if is_error else self.default_fg)
 

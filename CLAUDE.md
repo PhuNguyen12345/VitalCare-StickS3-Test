@@ -130,7 +130,9 @@ py -3.12 -m venv .venv
   - CRITICAL: có một chỉ số 3 điểm hoặc tổng ≥ 5, kéo dài 8 giây (giá trị cực đoan thì báo ngay; chỉ do nhiệt độ chưa hiệu chuẩn thì chờ 5 phút). Hiện `AlertScreen` và kêu còi qua `StickS3Alarm` (M5.Speaker, âm lượng ≤ 70% khi chạy pin). **Còi chốt sóng vuông 2,7 kHz** (26/11, đã thử khi chạy pin, không tự khởi động lại); 880 Hz sóng sin nghe quá nhỏ trên loa StickS3.
   - **Giữ nút A 1,5 giây** để tạm dừng còi 120 giây; kêu lại nếu tổng điểm tăng.
   - Cờ `ALERT` (0x10) trong `live`/CSV nghĩa là đang CRITICAL. Giao thức vẫn v2.
-  - **Giả lập để test/demo** (chỉ bản build devtools): gửi phím `1`–`8` qua Serial, hoặc dùng khung "Giả lập cảnh báo" trên simulator; `0` để tắt. Chỉ đổi đầu vào của `AlertService`; màn hình đo, gói `live` và CSV vẫn dùng số thật, nhưng bản ghi CSV lúc đó vẫn có thể mang cờ `ALERT`. Màn hình ghi "SIM".
+  - **Giả lập để test/demo** (chỉ bản build devtools), khung "Giả lập cảnh báo" trên simulator có 2 tab; `0` để tắt:
+    - **Mẫu (SIM)**, phím `1`–`8`: chỉ đổi đầu vào của `AlertService`. Màn hình ghi "SIM"; màn hình đo, gói `live` và CSV giữ số thật và **không** mang cờ `ALERT` (không lưu vào segment, không lên máy chủ). `@DATA sim=1`.
+    - **Thực tế (ALERT)**, phím `!@#$%^&*` (Shift + `1`–`8`): mạch và SpO2 giả lập thay số cảm biến ở mọi nơi (`App::withSimulatedVitals`): màn hình đo, gói `live`, CSV (lưu segment), kèm cờ `ALERT` thật, để app và máy chủ nhận như số đo thật (test cuộc gọi khẩn). Nhiệt độ ngoài `AlertService` vẫn là số thật, nên simulator chỉ đưa các mẫu dựa trên mạch/SpO2. Màn hình hiện như cảnh báo thật; log Serial ghi `Sim: REAL ...`. `@DATA sim=2`.
 - **Nghiệp vụ:**
   - **Đo định kỳ**, không cần đo liên tục.
   - **Pin mục tiêu 3–4 ngày.**

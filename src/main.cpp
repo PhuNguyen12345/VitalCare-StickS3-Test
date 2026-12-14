@@ -172,8 +172,8 @@ void setup() {
     ui.setFrameListener(&mirror);
     remote.setTestPatternHandler([]() { ui.showTestPattern(); });
 
-    // Key '0': stop simulation; '1'..'8': scenarios in VitalsPresets.h
-    remote.setSimulationHandler([](char key) {
+    // Key '0': stop simulation; '1'..'8': scenarios in VitalsPresets.h (SIM, or reported with Shift)
+    remote.setSimulationHandler([](char key, bool reported) {
         if (key == '0') {
             app.stopVitalsSimulation();
             return;
@@ -183,7 +183,7 @@ void setup() {
         const char* name = nullptr;
 
         if (findVitalsPreset(key, vitals, name)) {
-            app.simulateVitals(vitals, name);
+            app.simulateVitals(vitals, name, reported);
         }
     });
 #endif

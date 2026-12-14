@@ -13,13 +13,15 @@
 //   n / c = click A / B        N / C = hold A / B
 //   M / m = mirror on / off    s = capture   a = auto-capture on page change
 //   t = test color bars
-//   0 = stop vitals simulation   1..8 = simulated scenarios for the alert engine (VitalsPresets.h)
+//   0 = stop vitals simulation
+//   1..8 = SIM scenarios (VitalsPresets.h): alert on the device only, nothing in live/CSV
+//   ! @ # $ % ^ & * (Shift + 1..8) = the same scenarios reported as real readings (live, CSV, ALERT flag)
 class SerialRemote : public IInputSource {
 public:
     using ActionFn = void (*)();
 
-    // key = received key '0'..'9'
-    using SimulationFn = void (*)(char key);
+    // key = preset key '0'..'9'; reported: sent with Shift (real readings, not SIM)
+    using SimulationFn = void (*)(char key, bool reported);
 
     SerialRemote(Stream& serial, SerialMirror& mirror);
 

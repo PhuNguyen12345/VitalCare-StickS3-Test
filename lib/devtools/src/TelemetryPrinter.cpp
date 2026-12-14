@@ -126,7 +126,8 @@ void TelemetryPrinter::printData(const AppViewModel& model, bool mirrorEnabled) 
         alertLevelName(model.alert.level),
         model.alert.score.total,
         model.alert.soundOn ? 1 : 0,
-        model.vitalsSimulated ? 1 : 0
+        // 0 = off, 1 = SIM (device only), 2 = reported as real readings
+        model.vitalsReported ? 2 : (model.vitalsSimulated ? 1 : 0)
     );
 
     out_.printf(

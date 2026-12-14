@@ -14,7 +14,8 @@ public:
         const AlertStatus& alert = model.alert;
 
         canvas.fillSprite(Theme::BACKGROUND);
-        drawTitle(canvas, alert, model.vitalsSimulated);
+        // Reported simulation looks like a real alarm; SIM-only is labeled
+        drawTitle(canvas, alert, model.vitalsSimulated && !model.vitalsReported);
 
         // Exactly the parameters AlertService evaluated (including when simulated over Serial).
         // Current value if available; on signal loss show the value at alarm time (gray)

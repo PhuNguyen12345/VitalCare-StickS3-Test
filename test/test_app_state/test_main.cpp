@@ -117,7 +117,9 @@ void test_simulated_critical_sounds_and_hold_a_silences() {
 
     TEST_ASSERT_TRUE(app.viewModel().alert.critical());
     TEST_ASSERT_TRUE(app.viewModel().vitalsSimulated);
-    TEST_ASSERT_TRUE(app.viewModel().status.alertActive);
+    TEST_ASSERT_FALSE(app.viewModel().vitalsReported);
+    // SIM: the alarm sounds on the device, but no ALERT flag goes out in live/CSV
+    TEST_ASSERT_FALSE(app.viewModel().status.alertActive);
     TEST_ASSERT_EQUAL(AlarmPattern::HighPriority, alarm.pattern);
 
     app.handleEvent(AppEvent::BtnAHold);
@@ -148,10 +150,67 @@ void test_stop_simulation_uses_real_readings() {
     TEST_ASSERT_EQUAL(AlertLevel::None, app.viewModel().alert.level);
 }
 
+void test_sim_vitals_stay_on_the_device() {
+    App app;
+    app.begin(0);
+
+    HealthReading real;
+    real.temperatureC = 33.0f;
+    real.temperatureValid = true;
+
+    // Not simulating: the reading passes unchanged
+    TEST_ASSERT_FALSE(app.withSimulatedVitals(real).bioValid);
+
+    // SIM: live packet and CSV keep the real (here: empty) pulse/SpO2
+    app.simulateVitals(lowSpo2(84), "extreme");
+    TEST_ASSERT_FALSE(app.withSimulatedVitals(real).bioValid);
+    TEST_ASSERT_FALSE(app.vitalsReported());
+}
+
+void test_reported_vitals_replace_sensor_reading_with_alert_flag() {
+    App app;
+    AlertService alerts;
+    app.setAlerts(&alerts, nullptr);
+    app.begin(0);
+
+    HealthReading real;
+    real.temperatureC = 33.0f;
+    real.temperatureValid = true;
+
+    // Reported: pulse/SpO2 become a valid sample (live packet, CSV), temperature stays real
+    app.simulateVitals(lowSpo2(84), "extreme", true);
+    HealthReading sent = app.withSimulatedVitals(real);
+    BioSampleQuality quality = evaluateBioSample(sent);
+
+    TEST_ASSERT_TRUE(quality.heartRateValid);
+    TEST_ASSERT_TRUE(quality.spo2Valid);
+    TEST_ASSERT_EQUAL_UINT16(72, sent.heartRate);
+    TEST_ASSERT_EQUAL_UINT16(84, sent.spo2);
+    TEST_ASSERT_TRUE(sent.temperatureValid);
+    TEST_ASSERT_EQUAL_FLOAT(33.0f, sent.temperatureC);
+
+    // The CRITICAL alarm goes out as the real ALERT flag, and the screen shows no "SIM"
+    app.update(100);
+    TEST_ASSERT_TRUE(app.viewModel().alert.critical());
+    TEST_ASSERT_TRUE(app.viewModel().vitalsReported);
+    TEST_ASSERT_TRUE(app.viewModel().status.alertActive);
+
+    // A preset without pulse (signal lost) reads as no finger
+    app.simulateVitals(VitalSigns(), "signal lost", true);
+    TEST_ASSERT_FALSE(evaluateBioSample(app.withSimulatedVitals(real)).heartRateValid);
+
+    app.stopVitalsSimulation();
+    TEST_ASSERT_FALSE(app.withSimulatedVitals(real).bioValid);
+    TEST_ASSERT_FALSE(app.vitalsReported());
+}
+
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_simulated_critical_sounds_and_hold_a_silences);
     RUN_TEST(test_stop_simulation_uses_real_readings);
+    RUN_TEST(test_sim_vitals_stay_on_the_device);
+    RUN_TEST(test_reported_vitals_replace_sensor_reading_with_alert_flag);
     RUN_TEST(test_starts_on_clock_and_requests_redraw);
     RUN_TEST(test_a_click_cycles_measurement_pages);
     RUN_TEST(test_b_click_returns_to_clock);
