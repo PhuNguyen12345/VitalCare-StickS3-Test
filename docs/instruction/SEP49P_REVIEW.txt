@@ -1,0 +1,189 @@
+					VITALCARE 	
+				HỆ THỐNG QUẢN LÝ PHÒNG KHÁM THÔNG MINH 
+A) TỔNG QUAN 
+- Gồm 3 tầng: 
+	+ Thiết bị phần cứng 
+		-> Đo nhịp tim, SpO2, nhiệt độ 
+		-> Chấm điểm NEWS2, cảnh báo tại chỗ 
+		-> Lưu CSV (dữ liệu do) mỗi 10s 
+		-> Kết nối BLE 
+	+ App điện thoại 
+		-> Hiện kết quả đo trực tiếp qua BLE 
+		-> Đông bộ theo chu kỳ qua BLE 
+		-> Gửi ngay số xấu 
+		-> ACK sau khi lưu (để thiết bị phần cứng xoá)
+	+ Máy chủ VitalCare 
+		-> Lưu hồ sơ bệnh nhân 
+		-> So quy tắc cảnh báo, thông báo khi CRITICAL 
+		-> Gọi điện và SMS 
+		
+--> Một câu tóm tắt: Thiết bị đo mỗi giây, tự đánh giá mức độ nguy hiểm theo thang NEWS2, cảnh báo tại chỗ khi có chỉ số vượt ngưỡng; đồng thời gửi dữ liệu thời gian thực / đồng bộ lịch sử đo lên thiết bị thông qua Bluetooth, lưu bản ghi trung binh 10 giây vào bộ nhớ trong và chỉ xoá khi app xác nhận đã lưu. 
+
+
+B) PHẦN CỨNG 
+- 4 khối xếp chồng thứ tự trên xuống dưới 
+	+ M5StickS3 (bộ điều khiển chính)
+		+ Cấu hình: ESP32-S3, 8MB Flash, 8MB PSRAM, LCD 240 x 135, kèm pin 250mAh
+		+ Chức năng: 
+			+ Vi điều khiển của hệ thống 
+			+ Điều khiển, hiển thị, lưu trữ, BLE và cảnh báo loa 
+	+ SEN-15219 (MAX32664 + MAX30101) 
+		+ Đo nhịp tim, SpO2 và có độ tin cậy đi kèm 
+		+ Kết nối I2c qua hat2 Bus với SCL và SDA là G6, G7, có cả chân RST và chân MFIO 
+		+ Địa chỉ 0x55 
+	+ MAX30205 
+		+ Đo nhiệt độ da, với độ phân giải 1/256 độ C 
+		+ Kết nối i2c qua hat2 bus cũng qua chân G6, G7
+		+ Địa chỉ 0x48 
+	+ RTC HYM8563 
+		+ Đồng hồ đo thời gian thực, giữ thời gian khi thiết bị tắt nhờ có pin kèm 
+		+ Kết nối i2c thông qua Grove (Cổng G9, G10) 
+		+ Địa chỉ 0x51 
+
+- Hai bus I2c dùng chung 1 Wire 
+	+ Do ESP32 chỉ dùng 1 đối tượng Wire, vì vậy trước mỗi lần đọc phải chuyển chân. 
+	+ Lớp I2cBusManager đang (sticks3_platform/src/board) đang làm việc này và bỏ qua nếu đã đúng bus. 
+
+- Đọc nhiệt độ MAX30205: đọc thẳng thanh ghi 
+	+ Không dùng thư viện; firmware đọc 2 byte thanh ghi ở vị trí 0x00 rồi chia 256
+	+ Cơ chế: 
+		+ MAX30205 lưu nhiệt độ dưới dạng 1 thanh ghi 16 bit 
+		+ Bus I2c chỉ truyền 1 byte (8bit), nên ESP32 phải nhận 2 byte, byte cao (MSB) và byte thấp (LSB) 
+		+ Byte cao dịch trái 8 bit để lên nửa cao, byte thấp ghép vào nửa thấp 
+		+ vd: 
+			+ MSB: 0x22 
+			+ LSB: 0x2c 
+			--> raw = 0x2200 | 0x2c = 0x222c = 8748 
+				skin = temp / 256 = 8748 / 256 = 34.17
+
+- Khởi tạo SEN-15219 mất khoảng 5 giây 
+	+ Do MAX32664 phải được đưa vào chế độ ứng dụng thông qua chân RST và MFIO, rồi cấu hình chế độ đo BPM. 
+	+ delay(4000) ngay trong SenSensorProvider::begin() đẻ chờ thuật toán sẵn sàng. 
+
+- Tự kiểm tra dây khi khởi động 
+	+ I2cBusManager::check() kiểm tra điện trở kéo lên của SDA/SCL (có nghĩa board cảm biến đang có điện), rồi dò từng địa chỉ. Kết quả sau đó được in ở Serial. 
+
+- Nút bấm và nguồn 
+	+ Nút A (KEY, G11) và nút B (KEY2, G12) đọc qua M5Unified, ngưỡng giữ khoảng 1.5 giây (BUTTON_HOLD_MS) 
+	+ RTC lấy nguồn 5V từ cổng GROVE, phải bật bằng lệnh M5.Power.setExtOutput(true) trong StickS3Board::begin() 
+	+ Pin thực đo được khoảng 1 giờ 20 phút khi màn hình luôn bật (180mA). 
+	
+C) KIẾN TRÚC FIRMWARE 
+- Firmware theo kiến trúc Ports & Adapters (còn gọi là kiến trúc lục giác) 
+	+ Logic nghiệp vụ nằm trong lib/app_core, không include arduino, nói chuyện với phần cứng thông qua interface I*. 
+		-> Phần lõi có thể chạy và test trên máy tính mà khong phụ thuộc vào phần cứng. 
+
+a) Bộ 4 thư viện 
+	- lib/app_core 
+		+ Logic thuần/ nghiệp vụ: 
+			+ domain/ (kiểu dữ liệu, hàm tĩnh) 
+			+ ports/ (interface) 
+			+ services/ (chức năng / nghiệp vụ)
+			+ protocol/ (mã hoá gói BLE) 
+			+ app/ (điều phối) 
+		+ VD: 
+			+ App.cpp 
+			+ AlertService.cpp 
+			+ EarlyWarning.h 
+	- lib/ sticks3_platform 
+		+ Adapter cho phần cứng thật 
+			+ cảm biến 
+			+ RTC 
+			+ BLE NimBLE 
+			+ LittleFS 
+			+ NVS 
+			+ Loa 
+	- lib/ui 
+		+ Vẽ màn hình bằng M5Canvas 
+		+ VD 
+			+ UiController.cpp 
+			+ AlertScreen.h 
+	- lib/devtools 
+		+ Công cụ phát triển 
+			+ mirror màn hình 
+			+ Nút ảo 
+			+ Giả lập cảnh báo 
+		+ Sử dụng cờ VC_ENABLE_DEVTOOLS 
+		+ VD: 
+			+ SerialRemote.cpp 
+			+ VitalsPresets.h 
+
+b) Port là gì:
+- Port là một interface thuần ảo. app_core chỉ biết interface, không biết chip cụ thể (app_core/src/ports/ISensorProvider.h). 
+	class ISensorProvider {
+	public: 
+		virtual ~ISensorProvide() = default; //destructor 
+		virtual bool begin() = 0; 
+		//Only writes this sensor's part of the data 
+		virtual bool read(HealthReading& out) = 0; 
+		//Writes this sensor's state into DeviceStatus 
+		virtual void reportStatus (DeviceStatus& status) const = 0; 
+	}
+- SenSensorProvider và Max30205Provider là 2 adapter cài đặt interface này. Muốn thay cảm biến khác chỉ cần thay adapter mới, phần lõi chung giữ nguyên. 
+- Các port khác 
+	+ ITimeProvider (RTC)
+	+ ILogRepository (LittleFS) 
+	+ IConfigRepository (NVS) 
+	+ IConnectivity (BLE) 
+	+ IAlarmOutput (còi) 
+	+ IInputSource (nút ảo) 
+	
+c) main.cpp chỉ lắp ráp 
+- src/main.cpp tạo các adapter, truyền vào service thông qua constructor (dependency injection bằng tay), rồi giao cho App. 
+
+d) Vòng lặp không chặn 
+- loop() chạy khoảng mỗi 10ms và không bao giờ chờ lâu. Mỗi việc tự kiểm tra "đã đến giờ chưa" bằng now - last >= interval 
+
+- Vì không chặn, còi kêu, nút bấm, gói BLE mỗi giây đều chạy song song trển 1 luồng. Phép trừ now - last vẫn đúng khi millis() tràn số sau 49 ngày (giữ nguyên không dấu). 
+
+e) App::update(): thứ tự xử lý mỗi vòng 
+	1. TimeService cập nhật giờ từ RTC (mỗi 1s) 
+	2. MeasurementService đọc cảm biến đến hạn (SEN 250ms, MAX 1s) 
+	3. BodyTemperatureEstimator ước tính thân nhiệt từ nhiệt độ da. 
+	4. AlertService tính điểm NEWS2, quyết định cảnh báo. 
+	5. LogService gom mẫu, ghi bản ghi 10 giây 
+	6. SyncService gửi gói live, status, xử lý lệnh và đồng bộ. 
+	
+f) MVVM nhẹ: UI chỉ đọc ViewModel 
+- App::viewModel() gom mọi thứ màn hình cần (trang, giờ, số đo, pin, cảnh báo) vào một struct. UiController chỉ nhận struct này để vẽ, không gọi service. Màn hình vì thế không làm thay đổi trạng thái. 
+
+g) Nút thật và nút ảo đi cùng 1 đường 
+- Nút trên thiết bị (StickS3Board) và lệnh Serial từ Monitor (SerialRemote) đều sinh App::handleEvent() không phân biệt nguồn, nên demo trên máy tính giống như sử dụng phím vật lý. 
+
+D) Đo và xử lý chỉ số sinh tồn 
+- Thiết bị không tin mù số từ cảm biến: 
+	+ Nhịp tim, SpO2 được chấm hợp lệ hay không bằng 1 hàm duy nhất. 
+	+ Thân nhiệt được ước tính từ nhiệt độ da bằng mô hình làm ấm và độ lệch hiệu chuẩn. 
+	
+a) Chu kỳ đọc
+	- SEN-15219 (nhịp tim, SpO2) 
+		+ Chu kỳ: 250ms 
+		+ BIO_INTERVAL 
+	- MAX30205 
+		+ Chu kỳ: 1s 
+		+ Hằng số: TEMPERATURE_INTERVAL 
+	- RTC 
+		+ 1 giây 
+		+ RTC_INTERVAL 
+	- Bộ ước tính thân nhiệt lấy mẫu 
+		+ 10 giây 
+		+ SAMPLE_INTERVAL_MS
+	- Ghi bản ghi trung bình 
+		+ 10 giây 
+		+ LOG_WINDOW 
+
+b) Mổt quy tắc duy nhất cho mẫu nhịp tim 
+	- Hàm evaluateBioSample() trong lib/app_core/src/domain/HealthReading.h được dùng chung cho màn hình, gói live, csv, nên 3 nơi không bao giờ lệch nhau. 
+
+c) Từ nhiệt dộ ra thân nhiệt 
+- Cảm biến đo da cổ tay. Thân nhiệt ước tính (tương đương nhiệt độ miệng) bằng: 
+		T(cơ thể) = T(da cân bằng) + độ lệch 
+- Độ lệch mặc định 2.2 độ c, đo ngày 03/11 bằng nhiệt kế miệng. Khó khăn là da mới đeo cần vài phút để ấm lên. Khi chưa cân bằng, firmware dự đoán nhiệt độ da cân bằng bằng định luật làm ấm newton: 
+		T(da cân bằng) = T(tb 1 phút) + t* (dT/dt) 
+										(t = 6 phút)
+		(Độ dốc dT/dt tính bằng hồi quy tuyến tính trên các mẫu 1 phút gần nhất, phần bù kẹp ở khoảng 0 - 2.5 độ C) 
+		
+
+
+	
+	

@@ -1,0 +1,279 @@
+					SEP490 - CODE 
+1) include
+	1. Vì sao trong BleConfig.h, các giá trị cố định dạng UUID như SERVICE_UUID, LIVE_UUID, ... lại được mang dấu con trỏ? Vì sao lại được khai báo cả 2 kiểu dữ liệu const và constexpr? 
+		=> Vì UUID là chuỗi các ký tự, còn các cấu hình khác là số.
+			+ C++ không có kiểu chuỗi cơ bản như int.. 
+			=> Chuỗi được biểu diễn bằng con trỏ tới ký tự 
+			đầu tiên. 
+		a) Vì sao có dấu *? 
+			-------------------------------------------
+			//Giá trị nằm gọn trong biến 
+			constexpr uint16_t PREFERRED_MTU = 185;
+			//Biến giữ địa chỉ của chuỗi 
+			constexpr const char* LIVE_UUID = "06b4002-..."; 
+			------------------------------------------- 
+		- Một UUID dài 36 ký tự, không vừa trong 1 biến số. Trình biên dịch đặt chuỗi ở vùng dữ liệu chỉ đọc, còn LIVE_UUID giữ địa chỉ của ký tự '0' đầu tiên: 
+			---------------------------------------------
+			LIVE_UUID -> '0' '6' 'b' '4' ... '6' '1' '\0'
+			---------------------------------------------
+		- Hàm nhận chuỗi sẽ đọc lần lượt cho tới ký tự kết thúc '\0', được tự thêm vào cuối chuỗi. Riêng NAME_PREFIX cũng có * vì có cùng lý do. 
+		
+		b) Vì sao có cả constexpr và const? 
+		- Vì có 2 thứu cần giữ cố định, mỗi từ khoá lo 1 thứ 
+			+ constexpr
+				+ Bảo vệ con trỏ LIVE_UUID
+				+ Cấm: LIVE_UUID = "chuỗi khác" 
+			+ const (trước char) 
+				+ Bảo vệ các ký tự trong chuỗi 
+				+ Cấm: LIVE_UUID[0] = 'X', 
+		
+		- Với số thì chỉ có một thứ là chính giá trị, nên constexpr là đủ. 
+		- Nếu bỏ const: 
+			--------------------------------------------
+			constexpr char* LIVE_UUID = "..."; 
+			--------------------------------------------
+			+ Code sai chuẩn C++ 
+				+ Chuỗi viết trong dấu "" là chuỗi chỉ đọc, không được gán cho con trỏ cho phép sửa. 
+		- constexpr còn có nghĩa là giá trị xác định ngay lúc biên dịch. Dự án dùng nó thay cho #define vì có kiểu dữ liệu rõ ràng và nằm gọn trong namespace BleConfig. 
+
+2) lib/ 
+	2.1. /app_core/src/App.h 
+		1. Dòng "using LogFn = void(*)(const char* message)" có ý nghĩa gì? 
+			a. Ý nghĩa? 
+			------------------------------------------
+			using logFn = void(*)(const char* message)
+			------------------------------------------
+			- using LogFn = 
+				+ Đặt tên khác (alias) cho kiểu bên phải 
+			- void
+				+ Hàm được trỏ tới không trả về gì 
+			- (*) 
+				+ Đây là con trỏ tới hàm (tham chiếu tới hàm là &) 
+			- (const char* message) 
+				+ Hàm nhận 1 tham số là con trỏ tới chuỗi ký tự chỉ đọc
+			- Đọc gom : "LogFn là tên con trỏ trỏ tới hàm nhận const char* và trả về void."
+		b. Nó được dùng như thế nào? 
+			- main.cpp có một hàm khớp với kiểu này: 
+			---------------------------------------
+			void logLine(const char* message) {
+				Serial.println(message); 
+			}
+			--------------------------------------- 
+			
+			- main.cpp sau đó đưa địa chỉ của hàm cho App. Không có dấu () sau logLine vì chúng ta truyền hàm đi thay vì gọi hàm 
+			---------------------------------------
+			app.setLogger(logLine); 
+			---------------------------------------
+			
+			- App.cpp gọi hàm qua con trỏ, sau khi kiểm tra khác nullptr: 
+			---------------------------------------
+			if (logger_ != nullptr) {
+				logger_(message); 
+			}
+			--------------------------------------- 
+		
+		2. Vì sao khai báo trong app đều sử dụng con trỏ? 
+			---------------------------------------
+			App (
+				TimeService* timeService = nullptr, 
+				MeasurementService* measurementService = nullptr, 
+				LogService* logService = nullptr, 
+				SyncService* syncService = nullptr, 
+				BodyTemperatureEstimator* temperatureEstimator = nullptr
+				); 
+			----------------------------------------
+			a. Dùng chung, không sao chép 
+				- Trong C++, nếu viết TimeService timeService (không có *) thì App nhận một bản sao. Java thì khác: biến kiểu object vốn đã là tham chiếu. 
+				- Trong main.cpp, timeService được đưa cho cả SyncService và App. Nếu App giữ bản sao, khi điện thoại chỉnh giờ BLE thì SyncService chỉ cập nhật bản gốc, còn App không biết ngay về thay đổi đó. 
+				=> Khi truyền địa chỉ &timeService, cả hai cùng làm việc trên cùng 1 object duy nhất. 
+			
+			b. Cho phép vắng mặt 
+				- Comment ở App.h ghi rõ: "Service may be nullptr (used in tests)". Nhờ vậy, test chuyển trang bằng nút bấm không cần dựng cảm biến, BLE hay bộ nhớ: 
+				-------------------------------------------
+				App app(nullptr, nullptr); 
+				app.begin(0); 
+				//chỉ kiểm tra chuyển trang 
+				app.handleEvent(AppEvent::BtnAClick);
+				------------------------------------------- 
+				- Phần =nullptr là giá trị mặc định, nên có thể viết gọn App app. Mặt trái là phải kiểm tra trước khi dùng 
+				
+		3. Vì sao không dùng tham chiếu &? 
+			- TimeService 
+				+ Có sao chép 
+				+ không thể vắng mặt 
+				+ Dùng cho dữ liệu nhỏ (VD: uint32_t) 
+			- TimeService& 
+				+ Không sao chép 
+				+ Không thể vắng mặt 
+				+ Bắt buộc phải có 
+			- TimeService* 
+				+ Không sao chép 
+				+ Có thể vắng mặt 
+				+ Tuỳ chọn 
+	==> Chốt lại: 
+		"Đây là depedency injection qua constructor. App không tự tạo service mà nhận từ main.cpp. Em dùng con trỏ để các thành phần dùng chung mọt object, và truyền nullptr khi test những phần không cần service đó."
+		
+		4. Vì sao có const ở cuối một số hàm khai báo? 
+			- Vì const ở cuối và const ở đầu nói lên 2 thứ khác nhau: 
+				+ Ở cuối: Hàm này không được sửa object đang gọi nó (ở đây là App) 
+				+ Ở đầu: Giá trị trả về là hằng số 
+			- Nó có tác dụng gì? 
+				1. Compiler chặn việc sửa nhầm 
+				-------------------------------------
+				bool vitalsSimulated() const {
+					simulating_= false; //lỗi biên dịch 
+					return simulating_
+				}
+				-------------------------------------
+				- Về bản chất, mỗi hàm thành viên có một con trỏ ẩn là this. Với hàm thường, nó trỏ tới App; với hàm const, nó trỏ tới const App, nên các thành viên chỉ đọc 
+				
+				2. Cho phép gọi trên object hằng 
+				-------------------------------------
+				void show(const App& app) {
+					//hàm hằng có const ở cuối oke 
+					app.vitalsSimulated(); 
+					//hàm sửa app gây lỗi 
+					app.setLogger(logLine); //x 
+				}
+				-------------------------------------
+			- TH đặc biệt: 
+				-------------------------------------
+				HealthReading withSimulatedVitals
+				(HealthReading reading) const; 
+				-------------------------------------
+				- Hàm này vẫn được phép sửa reading, vì đó là bản sao truyền vào theo giá trị, không phỉa thành viên của App. 
+				- const ở cuối chỉ bảo vệ App 
+				=> Nó có thể thay mạch và SpO2 trong bản sao rồi trả về, còn trạng thái của App giữ nguyên. 
+				
+		5. Quy ước "Khai báo hàm trên, khai báo biến dưới" 
+		- Đây chỉ là quy ước để hiểu. 
+			+ File .h giống như 1 bản giới thiệu class cho người dùng nó. 
+			+ Người đọc App.h cần biết trước hết là App làm được gì, nên phần public nằm ở phía trên. 
+			+ Biến là chi tiết bên trong, nằm ở private phía dưới.
+		- Vì sao hàm ở trên dùng dược biến khai báo bên dưới?
+			+ Compiler đọc hết phần khai báo của class rồi mới xử lý thân các hàm, nên lúc đó nó đã biết simuating_. Java cũng cho phép điều này. 
+		- Khi nào cần khai báo theo thứ tự? 
+			+ Kiểu phải khai báo trước khi dùng trong chữ ký hàm.
+			+ Các biến được khởi tạo theo thứ tự khai báo. 
+		
+		6. Cách đặt tên có dấu "_" ở cuối 
+		- Đây cũng chỉt là quy ước. 
+			+ Khai báo biến thành viên, không phải thamm số hay biến cục bộ. 
+			+ Lợi ích rõ nhất là tránh trùng tên: 
+			-------------------------------------
+			void setLogger(LogFn logger) {
+				logger_ = logger; 
+			}
+			-------------------------------------
+			+ Trong java. thường xử lý bằng this 
+			-------------------------------------
+			void setLogger(Consumer<String> logger) {
+				this.logger = logger; 
+			}
+			-------------------------------------
+		7. Hàm snprintf có chức năng gì? 
+		- snprintf là hàm của thư viện C dùng để ghép chuỗi theo mẫu rồi ghi vào một mảng ký tự, có giới hạn độ dài.
+			+ s(goal string) + n (n max bytes) + printf (print formatted) 
+			~ String message = String.format("Event:%s", appEventName(event)); 
+		- Chia theo tham số 
+			--------------------------------------
+			snprintf(message, sizeof(message), "Event: %s", appEventName(event)); 
+			--------------------------------------
+			+ message: chuỗi char đích ghi vào 
+			+ sizeof(message): Số byte tối da cấp phát 
+			+ "Event: %s": Mẫu, %s sẽ là chỗ cần điền 
+			+ appEventName(event): Chuỗi điền 
+		- Khi khong có chữ n 
+			+ KHông biết mảng dài bao nhiêu, chuỗi dài hơn mảng sẽ ghi đè sang ô nhớ bên cạnh, gây crash dữ liệu. 
+		- Biến thể này rút gọn lượng bộ nhớ không cần thiết khi dùng std::string. 
+	
+		8. Hàm parseCsvLine 
+		- Hàm đọc một dòng CSV và chuyển nó thành một LogRecord. Trả về true nếu dòng hơp lệ, false nếu không. Ví dụ với dòng minh hoạ: 
+			----------------------------------------
+			1765933200,3285,3505,72,97,99,0
+			ts		   t100	tb100 hr spo2 conf flags
+			----------------------------------------
+		- Trong java giống với line.split(",") và Long.parseLong() từng phần. Ở đây không cắt chuỗi mà đi dọc theo chuỗi bằng con trỏ, nên không cần cáp phát bộ nhớ. 
+			+ B1: Loại các dòng không phải dữ liệu 
+			----------------------------------------
+			if (line == nullptr || *line = '#' || *line = '\0') {
+				return false;  
+			}
+			----------------------------------------
+			+ B2: Đọc 7 số 
+			----------------------------------------
+			values[i] = strtol(cursor, &end, 10); 
+			----------------------------------------
+			+ strtol (string to long) đọc một số nguyên hệ 10 bắt đầu từ cursor, ròi đặt end vào ký tự ngay sau số đó. Phải truyền &end (địa chỉ của end) dể hàm sửa được biến này. 
+			----------------------------------------
+			1765933200,3285,...
+			^		  ^	
+			cursor	 end 
+			//cursor = end + 1, nhảy qua dấu ,
+			------------------------------------------
+			+ B3: Ghi kết quả
+				+ Ổn thì ghi vào out, out là thamn chiếu (LogRecord&) nên nơi gọi nhận được dữ liệu 
+		
+	2.2. protocol/
+		1. Vì sao trong BleProtocol.cpp có namespace không tên? 
+			a. Chức năng 
+				- Namespace không tên làm cho mọi thứ bên trong chỉ dùng được trong file .cpp này. 
+				- Giống như private, nhưng ở cấp độ file thay vì class. 
+			b. Ko bọc thì sao 
+				- 2 file .cpp cùng định nghĩa 1 hàm trùng tên, trùng tham số trong cùng namespace, linker sẽ báo lỗi multiple definition. 
+			c. Vì sao đặt trong BleProtocol 
+				- Để các hàm phụ dùng dược ngay kiểu và hằng số của BleProtocol mà không phải ghi BleProtocol:: 
+		2. Vì sao cần có template <nametype T> bên trên getLe và putLE? 
+			- Vì T chưa là 1 kiểu hợp lệ có sẵn, nếu bỏ dòng này đi compiler sẽ báo T was not declared. 
+			- Dòng template trên là để khai báo rằng T là một kiểu sẽ được điền sau.
+			- Khác Generic của Java ở chỗ nào? 
+				+ Java Generic: 
+					+ Cách HĐ: Một bản code dùng chung, kiểu T bị xoá khi biên dịch 
+					+ Không dùng dược kiểu nguyên thuỷ (int, char, long, ..) 
+					+ Không có khả năng tìm sizeof(T) 
+				+ C++ template 
+					+ Cách HĐ 
+						+ Compiler sinh 1 bảnhafm riêng cho mõi kiểu được dùng. 
+					+ Dùng được kiểu nguyên thuỷ 
+					+ Sử dụng được sizeof(T) vì T là kiểu thật. 
+		3. Cơ chế hoạt động của putLE và getLE? 
+			3.1. putLE 
+				- Tách 1 số thành từng byte (trình tự little-endian) 
+				- Lấy ví dụ với uint16_t value = 0x1234, gồm byte cao 12 và byte thấp 34 
+				-------------------------------------
+				*cursor++ = (uint8_t)((uint64_t) value >> (8*i)); 
+				-------------------------------------
+				+ i = 0 	
+					+ value >> (8*i) = 0x1234 
+					+ (uint8_t) = 0x34 
+					+ Ghi vào byte 0 
+				+ i = 1 
+					+ value >> (8*i) = 0x0012 
+					+ (uint8_t) = 0x12 
+					+ Ghi vào byte 1 
+				+ >> 8 tức dịch phải 8 bit, đẩy byte tiếp theo xuống vị trí thấp nhất. 
+				+ *cursor++ = x nghĩa là ghi x vào chỗ cursor đang trỏ, rồi tiến cursor thêm 1 byte. 
+			- Hàm sẽ trỏ về cursor mới, ngay sau phần vừa ghi, nên có thể ghi tiếp trường sau mà không phải tính vị trí
+				---------------------------------------
+				cursor = putLE(cursor, a); //ghi a 
+				cursor = putLE(cursor, b); //ghi b ngay sau a 
+				---------------------------------------
+			3.2. getLE 
+			- Ghép số 
+			------------------------------------------
+			value != (uint64_t)data[i] << (8*i); 
+			------------------------------------------
+				+ i = 0 
+					+ data[i] = 0x34 
+					+ dịch trái 8*i = 0x0034 
+					+ sau khi "|=" = 0x0034 
+				+ i = 1 
+					+ data[i] = 0x12 
+					+ dịch trái 8*i = 0x1200 
+					+ sau khi "|=" = 0x1234 
+				+ Phép toán "|=" hay OR theo bit đặt từng byte vào đúng chỗ. Các byte không chồng lên nhau nên không làm hỏng phần ghép 
+				+ Phải ép về uint64_t trước khi dịch, nếu không nó chỉ được tính như int 32 bit, dịch xa có thể tràn. 
+			- Vì sao không copy thẳng vào bộ nhớ 
+				+ BLE chỉ truyền một dãy byte, nên 2 bên phải thống nhất thứ tự. 
+				+ Tự tách và tự ghép như trên luôn cho kết quả little-endian, không phụ thuộc CPU lưu thứ tự nào. 
+		
