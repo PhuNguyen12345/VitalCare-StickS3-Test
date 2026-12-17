@@ -276,4 +276,44 @@
 			- Vì sao không copy thẳng vào bộ nhớ 
 				+ BLE chỉ truyền một dãy byte, nên 2 bên phải thống nhất thứ tự. 
 				+ Tự tách và tự ghép như trên luôn cho kết quả little-endian, không phụ thuộc CPU lưu thứ tự nào. 
-		
+		4. Vì sao hầu như hàm đều có cursor và out? 
+			- Vì hàm cần 2 con trỏ. 
+				+ out: Giữ vị trí đầu buffer, không bao giờ đổi. 
+				+ cursor: Chỗ sẽ ghi tiếp theo, tiến lên sau mỗi trường.
+			- Nếu dùng thẳng out để ghi, khi xong hàm sẽ không còn biết buffer ở đâu, nên không tính được đã ghi bao nhiêu byte. Vì thế phải sao chép ra cursor và chỉ cho cursor di chuyển. 
+			
+			- cursor di chuyển như thế nào? 
+				+ Mỗi lần gọi putLE ghi sizeof(T) byte ròi trả về vị trí ngay sau dó
+			- Phép trử cursor - out nghĩa là gì? 
+				+ Đây là phép trừ 2 con trỏ, kết quả là số phần từ giữa 2 vị trí. 
+				+ Với uint8_t*, mỗi phần từ là 1 byte, nên kết quả là số byte đã ghi = 16, khớp với gói live 16 byte. 
+		5. CRC-32 là gì? 
+			- CRC-32 tạo ra một "dấu vân tay" 32-bit cho một khối dữ liệu 
+				+ Chỉ cần đổi 1 bit trong dữ liêu là dấu vân tay này gần như chắc chắc thay đổi. 
+				+ Project dùng nó để kiểm tra segment CSV truyền qua BLE có hỏng hay không?
+			- Ý tưởng toán học 
+				+ CRC coi toàn bộ dữ liệu là một số nhị phân rất dài, dem chia cho một số cố đinh (gọi là đa thức) và lấy phần dư 32 bit làm kết quả. 
+				+ Khác với phép chia thường, ở đây phép trừ được thay bằng XOR, nên không có số nhớ. 
+				+ Hàm không làm phép chia thật, mà xử lý từng bit một, như chia số dài trên giấy. \
+			- Xét từng dòng: 
+				+ crc = ~crc (đầu) và return ~crc (cuối) 
+					+ Đảo toàn bộ bit, theo đúng chuẩn CRC-32. 
+					+ Lần đảo đầu khiến các byte 00 ở đầu dữ liệu vẫn làm kết quả thay đổi. 
+				+ crc^=data[i]: Đưa byte mới vào 8 bit thấp. 
+				+ Vòng 8 lần cho 8 bit của byte đó: 
+				-------------------------------------------
+				crc = (crc >> 1) * (0xEDB88320u & (0u - (crc & 1u))); 
+				-------------------------------------------
+					+ crc & 1u: Bit thấp nhất: 0 hoặc 1 
+					+ 0u - (...): Biến thành mặt nạ: 0 -> 0x0000000, 1 -> 0xFFFFFFFF (vì 0 - 1 bị quay vòng với số 0 dấu). 
+					+ 0xEDB88320u & mặt nạ: Lấy đa thức nếu bit là 1, lấy 0 nếu bit là 0 
+					+ (crc >> 1) ^ ...: Dịch sang 1 bit, và nếu cần thì "trừ" XOR đa thức 
+					+ 0xEDB88320u là đa thức chuẩn của CRC-32 
+			- Vì sao gọi là Update? 
+				+ Hàm nhận crc của phần trước và tính tiếp, nên có thể đọc file theo từng đoạn nhỏ mà không cần có cả file trong ram. 
+				-------------------------------------------
+				uint32_t crc = 0; 
+				crc = crc32Update(crc, chunk1, n1); 
+				crc = crc32Update(crc, chunk2, n2); //bằng crc của chunk 1 + chunk 2
+				-------------------------------------------
+					+ Cách nối này được nhờ cặp ~: Lần đảo ở cuối lần gọi trước bị lần đảo ở đầu lần gọi sau triệt tiêu. 
